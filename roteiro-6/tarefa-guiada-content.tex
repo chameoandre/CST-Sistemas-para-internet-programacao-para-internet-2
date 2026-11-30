@@ -1,0 +1,286 @@
+\capaRoteiro{\faDatabase}{A Vitrine Comunitária no MariaDB}{Parte 2 — Adaptar a infraestrutura e comprovar a gravação no servidor de banco}
+  {\chip{\faServer}{Flask + MariaDB}\hspace{4pt}
+   \chip{\faCode}{CRUD completo}\hspace{4pt}
+   \chip{\faLayerGroup}{Roteiro 06}}
+\cartoesUC{Vitrine com CRUD em MariaDB e migração opcional dos registros SQLite}
+\begin{boxObjetivos}
+\begin{itemize}
+\item Comparar banco em arquivo e servidor de banco de dados.
+\item Adaptar conexão, SQL e transações preservando o contrato HTTP.
+\item Integrar o frontend modular ao CRUD persistente no MariaDB.
+\item Tratar falhas sem confundir gravação local com gravação no banco.
+\item Migrar uma cópia dos registros SQLite sem alterar a origem.
+\end{itemize}
+\end{boxObjetivos}
+\begin{mapaAula}
+\etapaMapa{azulMedio}{1}{Entender}{O contrato da Vitrine (Seção~\ref{sec:contexto})}
+\etapaMapa{verdeVivo}{2}{Preparar}{Tabela e configurações (Seção~\ref{sec:banco})}
+\etapaMapa{ambar}{3}{Implementar}{Adaptar backend e frontend (Seção~\ref{sec:codigo})}
+\etapaMapa{roxo}{4}{Comprovar}{CRUD e persistência (Seção~\ref{sec:testes})}
+\end{mapaAula}
+\section{Onde este roteiro se encaixa}\label{sec:contexto}
+\trilhaRoteiros{6}
+
+\textbf{Pré-requisitos:} CRUD de categorias da Parte 1 e estrutura da Vitrine
+no Roteiro 05. A aplicação de referência está em
+\path{roteiro-5/exercicio-roteiro5/}. A nova versão fica separada em
+\path{roteiro-6/parte-2/}, para comparar e preservar a versão anterior.
+
+A Vitrine já grava no SQLite. Agora o Flask deixará de abrir um arquivo local
+e passará a se conectar a um \textbf{servidor MariaDB}. O navegador continua usando
+Fetch, HTTP e JSON. Ele não recebe usuário ou senha de banco.
+
+\begin{boxCroqui}[Infraestrutura que vamos adaptar]
+ANTES: Navegador -> Fetch -> Flask -> arquivo vitrine.db (SQLite)
+AGORA: Navegador -> Fetch -> Flask -> conector PyMySQL -> MariaDB (XAMPP)
+
+O navegador continua usando /api/servicos.
+Quem muda a forma de persistir é o backend.
+\end{boxCroqui}
+
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{\textwidth}{RYY}
+\cabecalho \cab{Aspecto} & \cab{Roteiro 05} & \cab{Roteiro 06} \\
+Conexão & sqlite3 e caminho de arquivo & PyMySQL e host/porta/credenciais \\
+Parâmetros SQL & Marcadores ? & Marcadores \texttt{\%s} \\
+Resultados & sqlite3.Row & DictCursor \\
+Preço & REAL & DECIMAL(10,2) \\
+Confirmação & commit & commit \\
+Contrato HTTP & /api/servicos e JSON & Mesmas rotas e nomes de campos \\
+Contingência & LocalStorage automático & Erro explícito; gravação somente no banco \\
+\end{tabularx}
+
+\begin{atencao}{LocalStorage não é sincronização automática}
+Na versão anterior, uma falha da API pode levar ao salvamento local. Isso ajuda
+a demonstrar contingência, mas não comprova que o registro chegou ao banco.
+Nesta versão, retiramos essa contingência: \textbf{se a API não confirmar,
+a interface informa o erro}. Os dados já existentes no LocalStorage não são
+importados por este roteiro. Uma fila offline exigiria outra atividade de
+sincronização, com IDs, duplicidade e conflitos explicitamente tratados.
+\end{atencao}
+
+\section{Preparar a tabela e o ambiente}\label{sec:banco}
+\passo{1.1}{Reutilizar o servidor preparado na Parte 1}
+Inicie MariaDB no XAMPP e Apache para acessar o phpMyAdmin. Se o banco e o usuário
+já foram criados na Parte 1, não é preciso recriá-los. Em uma máquina nova,
+execute primeiro \path{roteiro-6/sql/00-preparar-banco.sql} com o administrador.
+
+\passo{1.2}{Criar a tabela de serviços}
+Execute o SQL abaixo no phpMyAdmin. Mantemos \texttt{categoria} como texto para
+preservar a interface existente. O relacionamento com a tabela de categorias
+fica como desafio final. \texttt{DECIMAL(10,2)} armazena valores com duas casas;
+a API valida o preço antes de inserir.
+\manterJunto{12}
+\tcbinputlisting{janela,listing file={sql/02-servicos.sql},
+title={\pontosJanela\detokenize{sql/02-servicos.sql}},listing options={style=txt}}
+
+\begin{boxTeste}[Checkpoint: duas tabelas com papéis diferentes]
+Confira \texttt{categorias} (Parte 1) e \texttt{servicos} (Parte 2).
+Nesta versão elas ainda não têm chave estrangeira. Execute
+\texttt{SELECT * FROM servicos;} e confira que a tabela de serviços está vazia.
+\end{boxTeste}
+
+\passo{1.3}{Conhecer a organização da versão MariaDB}
+\begin{arvore}
+parte-2/
+|-- backend/
+|   |-- requirements.txt
+|   |-- .env.example
+|   |-- db.py
+|   |-- app.py
+|   |-- migrar_sqlite.py
+|-- frontend/
+    |-- index.html
+    |-- styles.css
+    |-- js/
+        |-- main.js
+        |-- services/vitrineService.js
+        |-- views/vitrineView.js
+        |-- utils/formatters.js
+\end{arvore}
+A pasta \texttt{frontend/} é explícita, como no exemplo executável do Roteiro 05.
+A tela conserva formulário de serviço, cards, filtro e edição em modal;
+a implementação de referência simplifica a apresentação para destacar a persistência.
+
+\section{Adaptar a aplicação por camadas}\label{sec:codigo}
+\passo{2.1}{Instalar e configurar o novo backend}
+Pare a API da Parte 1 com Ctrl+C antes de iniciar outra na porta 5000.
+Em um novo terminal na raiz da UC:
+\begin{saida}[Windows — PowerShell]
+cd roteiro-6/parte-2/backend
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
+\end{saida}
+\begin{saida}[Linux ou macOS — alternativa]
+cd roteiro-6/parte-2/backend
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+cp .env.example .env
+\end{saida}
+Edite o \texttt{.env} conforme o laboratório. Cada parte tem configuração própria;
+copiar o exemplo não recupera automaticamente a senha de outra instalação.
+\manterJunto{4}
+\tcbinputlisting{janela,listing file={parte-2/backend/requirements.txt},
+title={\pontosJanela\detokenize{backend/requirements.txt}},listing options={style=txt}}
+\manterJunto{6}
+\tcbinputlisting{janela,listing file={parte-2/backend/.env.example},
+title={\pontosJanela\detokenize{backend/.env.example — copiar para .env}},listing options={style=txt}}
+
+\passo{2.2}{Substituir a abertura do SQLite pela conexão ao MariaDB}
+O módulo é igual ao da Parte 1. Sai o caminho \texttt{DB\_PATH}; entram
+host, porta e credenciais. Reaproveitamos os blocos de conexão e cursor.
+\manterJunto{24}
+\tcbinputlisting{janela,listing file={parte-2/backend/db.py},
+title={\pontosJanela\detokenize{backend/db.py}},listing options={style=py}}
+
+\passo{2.3}{Adaptar o backend preservando as rotas}
+As rotas GET/POST continuam em \path{/api/servicos}; PUT/DELETE recebem o ID.
+Preservamos \texttt{nome}, \texttt{categoria}, \texttt{bairro}, \texttt{precoBase},
+\texttt{telefone}, \texttt{descricao} e \texttt{dataCadastro} no JSON.
+O PUT desta versão recebe todos os campos editáveis, como o formulário já envia.
+O DELETE devolve HTTP 204 sem corpo.
+
+Leia o arquivo completo procurando as cinco mudanças: conexão, marcadores
+\texttt{\%s}, cursor em dicionário, confirmação da transação e conversão do preço.
+Os códigos HTTP distinguem JSON inválido (400), validação (422), ID inexistente
+(404), conflito (409) e falha de banco (503).
+\tcbinputlisting{janela,listing file={parte-2/backend/app.py},
+title={\pontosJanela\detokenize{backend/app.py}},listing options={style=py}}
+
+\begin{conceito}{Preço no banco e preço no JSON}
+No Python, o conector devolve DECIMAL como \texttt{Decimal}. A API converte esse
+valor para número ao gerar o JSON para manter o contrato do frontend.
+O banco continua guardando DECIMAL; a validação recusa preço negativo, não finito
+ou com mais de duas casas decimais. Formatar em reais é responsabilidade da view.
+\end{conceito}
+
+\passo{2.4}{Conferir o backend antes de ligar a interface}
+Execute \path{.venv\Scripts\python.exe app.py} no Windows ou
+\path{.venv/bin/python app.py} no Linux/macOS. Abra
+\url{http://127.0.0.1:5000/api/status}: a resposta deve indicar MariaDB.
+Depois abra \url{http://127.0.0.1:5000/api/servicos}. Inicialmente a lista estará vazia.
+Não inserimos registros automáticos para que você identifique suas próprias gravações.
+
+\passo{3.1}{Adaptar a camada de serviços do frontend}
+Compare com \path{roteiro-5/exercicio-roteiro5/frontend/js/services/vitrineService.js}.
+Mantemos as funções do CRUD, removemos a escrita no LocalStorage e propagamos
+a mensagem de erro da API. A view só apresenta o resultado confirmado.
+No projeto novo, substitua o arquivo pelo conteúdo completo abaixo.
+\tcbinputlisting{janela,listing file={parte-2/frontend/js/services/vitrineService.js},
+title={\pontosJanela\detokenize{js/services/vitrineService.js}},listing options={style=js}}
+
+\passo{3.2}{Montar a interface com os mesmos campos}
+Inclua os dois recursos do Bootstrap: CSS para o layout e bundle JavaScript para
+o modal. A marcação declara todos os elementos que os módulos manipulam.
+O formulário inclui mensagem de erro dentro do modal para que uma recusa da API
+fique visível sem fechar nem apagar os campos preenchidos.
+\tcbinputlisting{janela,listing file={parte-2/frontend/index.html},
+title={\pontosJanela\detokenize{frontend/index.html}},listing options={style=html}}
+\manterJunto{4}
+\tcbinputlisting{janela,listing file={parte-2/frontend/styles.css},
+title={\pontosJanela\detokenize{frontend/styles.css}},listing options={style=txt}}
+
+\passo{3.3}{Manter utilitários e apresentação separados}
+Os utilitários escapam texto e formatam preço. A view gera os cards, mostra
+carregamento e apresenta mensagens. Nenhum desses arquivos executa SQL.
+\manterJunto{11}
+\tcbinputlisting{janela,listing file={parte-2/frontend/js/utils/formatters.js},
+title={\pontosJanela\detokenize{js/utils/formatters.js}},listing options={style=js}}
+\manterJunto{33}
+\tcbinputlisting{janela,listing file={parte-2/frontend/js/views/vitrineView.js},
+title={\pontosJanela\detokenize{js/views/vitrineView.js}},listing options={style=js}}
+
+\passo{3.4}{Orquestrar consulta, formulário, filtro e exclusão}
+O arquivo de entrada conecta os eventos às funções de serviço. A memória mantém
+apenas a última consulta para renderização e edição; o banco é a fonte persistente.
+Na falha de gravação, o modal permanece aberto e mostra a mensagem.
+\tcbinputlisting{janela,listing file={parte-2/frontend/js/main.js},
+title={\pontosJanela\detokenize{js/main.js}},listing options={style=js}}
+
+\passo{3.5}{Executar o frontend}
+Pare somente o servidor de frontend anterior que você iniciou na porta 5500.
+Em outro terminal, na raiz da UC:
+\begin{saida}[Windows]
+cd roteiro-6/parte-2/frontend
+python -m http.server 5500 --bind 127.0.0.1
+\end{saida}
+No Linux/macOS, use \texttt{python3}. Abra \url{http://127.0.0.1:5500}.
+Ao trocar de parte usando o mesmo endereço, pressione Ctrl+Shift+R para carregar
+os arquivos novos sem reutilizar o cache do navegador.
+Uma página publicada no GitHub Pages não hospeda o Flask ou MariaDB.
+Use o código baixado e os servidores locais para esta atividade.
+
+\section{Comprovar a integração de ponta a ponta}\label{sec:testes}
+\begin{enumerate}
+\item Cadastre um serviço: nome Oficina Web, categoria Tecnologia, bairro Centro,
+preço 35,50, telefone 48999990000 e descrição Criação de páginas.
+\item No phpMyAdmin, execute
+\texttt{SELECT id, nome, precoBase FROM servicos ORDER BY id DESC;}
+e confira nome, preço e ID. Recarregue a página.
+\item Edite o preço para 42,00 e a descrição. Confira que o ID é o mesmo e que
+o SELECT mostra o novo preço. Salve novamente sem alterar campos.
+\item Cadastre outro serviço de Artesanato e use o filtro. Confirme que filtrar
+não exclui registros: é apenas apresentação da lista consultada.
+\item Exclua o segundo serviço e confira a remoção no phpMyAdmin.
+\item Encerre e reinicie o Flask. O primeiro serviço deve continuar disponível.
+\item Pare o MariaDB, tente salvar e confira o erro dentro do modal.
+Não deve aparecer sucesso, nem surgir um registro no LocalStorage.
+Reinicie o MariaDB, salve e consulte o registro no phpMyAdmin.
+\end{enumerate}
+
+\begin{boxTeste}[O que entregar]
+Envie URL do repositório, evidências das quatro operações e um parágrafo:
+``O que mudou entre SQLite e MariaDB? Por que o frontend continua usando HTTP?''
+Inclua um SELECT de comprovação e uma captura da falha controlada do banco.
+Não inclua .env, ambiente virtual ou senhas reais no repositório.
+\end{boxTeste}
+
+\section{Migração opcional: trazer os registros do SQLite}
+Trocar o backend não copia automaticamente os dados antigos. Faça esta etapa
+\textbf{antes de cadastrar registros novos na Parte 2}, pois o destino deve estar vazio.
+Se você já realizou os testes anteriores, use outro banco vazio preparado pelo
+professor e ajuste DB\_NAME. Não apague seus registros apenas para executar a migração.
+
+\begin{enumerate}
+\item Pare as APIs e faça uma cópia do arquivo SQLite do Roteiro 05.
+Guarde a cópia com o nome \texttt{vitrine-origem.db} na pasta backend da Parte 2.
+\item Confira no phpMyAdmin que \texttt{servicos} no banco de destino tem zero linhas.
+\item Execute o script abaixo. Ele abre a origem somente para leitura, preserva IDs
+e usa uma única transação no destino. Se uma inserção falhar, desfaz o lote.
+\end{enumerate}
+\tcbinputlisting{janela,listing file={parte-2/backend/migrar_sqlite.py},
+title={\pontosJanela\detokenize{backend/migrar_sqlite.py}},listing options={style=py}}
+
+\begin{saida}[Windows — no backend da Parte 2]
+.venv\Scripts\python.exe migrar_sqlite.py vitrine-origem.db
+\end{saida}
+No Linux/macOS, use \path{.venv/bin/python} com os mesmos argumentos.
+Compare a quantidade de registros e amostras de ID/nome/preço nos dois bancos.
+Depois inicie a API MariaDB e abra a Vitrine. Rodar a importação de novo deve
+recusar o destino ocupado. Não use a aplicação durante a migração.
+Registros com valores incompatíveis com o novo esquema devem ser revisados antes
+em uma cópia; um erro não deve ser resolvido descartando dados silenciosamente.
+
+\section{Desafio complementar: relacionar serviços e categorias}
+Agora que o CRUD está funcionando, desenhe a evolução: uma categoria possui
+vários serviços. Proponha \texttt{categoria\_id} com chave estrangeira,
+consulta com JOIN e opções de formulário carregadas de \path{/api/categorias}.
+Explique o que deve acontecer ao tentar excluir uma categoria ainda utilizada.
+\textbf{Essa relação é um desafio, não uma dependência do código desta aula.}
+
+\begin{checklist}
+\begin{itemize}
+\item[\caixaMarcar] As quatro operações da Vitrine estão persistindo no MariaDB.
+\item[\caixaMarcar] Mantive endpoints, nomes dos campos e separação em camadas.
+\item[\caixaMarcar] Sei diferenciar servidor de frontend, Flask, Apache e MariaDB.
+\item[\caixaMarcar] Uma falha do banco aparece como erro, sem gravação local silenciosa.
+\item[\caixaMarcar] Se migrei dados, preservei a origem e conferi o destino.
+\end{itemize}
+\end{checklist}
+\section*{Referências oficiais}
+\begin{itemize}
+\item \url{https://www.apachefriends.org/faq_windows}
+\item \url{https://pymysql.readthedocs.io/en/latest/user/examples.html}
+\item \url{https://pymysql.readthedocs.io/en/latest/modules/connections.html}
+\end{itemize}

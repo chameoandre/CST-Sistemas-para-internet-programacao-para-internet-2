@@ -3,7 +3,7 @@
 > Registrado em 21/10/2026, adaptado do padrão da UC **Iniciação Científica e Extensionista**
 > (`uc-iniciacao-cientifica-extensionista/.agents/base-de-conhecimento/padrao-visual-roteiros-pdf.md`).
 > Preâmbulo único, compartilhado por todos os roteiros: [`preambulo-roteiro-moderno.tex`](preambulo-roteiro-moderno.tex).
-> Roteiros no padrão: **01, 02, 03, 04, 05 (Parte 1)** e **05 (Parte 2 — Tarefa Guiada)**.
+> Roteiros no padrão: **01, 02, 03, 04, 05 (Parte 1)** e **05 (Parte 2 — Tarefa Guiada)** e **06 (Partes 1 e 2 — MariaDB)**.
 > Referência mais completa: `roteiro-5/content.tex` (Parte 1).
 
 ## 1. Princípios
@@ -69,3 +69,12 @@ Os nomes antigos de cores (`azulTitulo`, `ifscGreen`, `cinzaFundo`…) continuam
 - **`\texttt` longos sem espaço** em texto corrido estouram a margem: caminhos e URLs vão em `\path{…}`/`\url{…}` (quebram em qualquer ponto, pacote `xurl`); cadeias de métodos recebem `\allowbreak{}` depois dos pontos.
 - **Ícones:** só nomes do Font Awesome 5 (ex.: `\faExclamationTriangle`, `\faCheckCircle`); nomes do FA6 (`\faTriangleExclamation`) não existem no pacote `fontawesome5`.
 - **Vírgula no título de `tcolorbox`** quebra as opções: envolver o título em chaves (`[{Título, com vírgula}]`).
+
+## 5. Roteiro 06: fontes executáveis como código do PDF
+
+As duas partes usam `\tcbinputlisting` com o estilo `janela` compartilhado para
+incluir diretamente os arquivos das aplicações. Isso mantém o PDF e o exemplo
+executável iguais, sem duplicar trechos de código. As linhas dos fontes também
+respeitam 103 caracteres. Recompile ambos os PDFs quando alterar esses arquivos.
+A trilha acrescenta o nó do MariaDB em uma segunda linha somente no Roteiro 06;
+os documentos anteriores preservam o mesmo desenho.

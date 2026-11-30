@@ -457,7 +457,7 @@ Prof. André Moraes\\ {\color{suave}IFSC Câmpus Garopaba}
         rounded corners=7pt, minimum height=2.0cm, font=\footnotesize},
     atual/.style={draw=verdeVivo, fill=verdeVivo!7, line width=1.1pt},
     linha/.style={draw=suave!70, -{Latex[length=2.2mm]}, line width=0.9pt},
-    r1/.style={}, r2/.style={}, r3/.style={}, r4/.style={}, r5/.style={}, r#1/.style={atual}]
+    r1/.style={}, r2/.style={}, r3/.style={}, r4/.style={}, r5/.style={}, r6/.style={}, r#1/.style={atual}]
     \node[etapa, r1] (r1) {{\color{azulMedio}\Large\faColumns}\\[3pt]\textbf{Roteiro 01}\\{\color{suave}Bootstrap 5 e layout}};
     \node[etapa, right=of r1, r2] (r2) {{\color{azulMedio}\Large\faMousePointer}\\[3pt]\textbf{Roteiro 02}\\{\color{suave}jQuery e DOM}};
     \node[etapa, right=of r2, r3] (r3) {{\color{azulMedio}\Large\faCalculator}\\[3pt]\textbf{Roteiro 03}\\{\color{suave}Calculadora e LocalStorage}};
@@ -467,6 +467,12 @@ Prof. André Moraes\\ {\color{suave}IFSC Câmpus Garopaba}
     \draw[linha] (r2) -- (r3);
     \draw[linha] (r3) -- (r4);
     \draw[linha] (r4) -- (r5);
+    \ifnum#1>5
+      \node[etapa, below=of r3, r6] (r6)
+        {{\color{azulMedio}\Large\faDatabase}\\[3pt]\textbf{Roteiro 06}\\
+         {\color{suave}CRUD e MariaDB}};
+      \draw[linha] (r5.south) |- (r6.east);
+    \fi
 \end{tikzpicture}
 \end{center}}
 

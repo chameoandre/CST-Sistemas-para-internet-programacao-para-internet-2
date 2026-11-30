@@ -3227,6 +3227,11 @@
     ::-webkit-scrollbar-thumb:hover {
       background: var(--text-muted);
     }
+    /* O novo roteiro mantém altura natural ao lado de cards de conteúdo extenso. */
+    #card-roteiro-6 {
+      align-self: start;
+      min-width: 0;
+    }
 </style>
 </head>
 
@@ -3439,6 +3444,10 @@
                   <span><strong>#05</strong> Fetch API &amp; Flask</span>
                   <span class="badge bg-primary-subtle text-primary">Em Foco</span>
                 </div>
+                <div class="d-flex justify-content-between align-items-center p-1 px-2 rounded bg-body-tertiary">
+                  <span><strong>#06</strong> CRUD &amp; MariaDB</span>
+                  <span class="badge bg-primary-subtle text-primary">Disponível</span>
+                </div>
               </div>
             </div>
           </div>
@@ -3485,6 +3494,7 @@
                 <option value="card-roteiro-3">Roteiro #03 — Calculadora de Pedidos</option>
                 <option value="card-roteiro-4">Roteiro #04 — Vitrine Comunitária</option>
                 <option value="card-roteiro-5">Roteiro #05 — Fetch API &amp; Flask</option>
+                <option value="card-roteiro-6">Roteiro #06 — CRUD &amp; MariaDB</option>
                 <option value="card-roteiro-snct">Oficinas SNCT 2026 — Frentes Cirúrgicas</option>
               </select>
               <button type="button" onclick="limparDestaqueCards()" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: var(--fs-caption);" title="Limpar destaque visual de todos os cards">
@@ -3769,6 +3779,68 @@
                 </a>
                 <a href="roteiro-5/exercicio-roteiro5/frontend/index.html" target="_blank" class="btn-action btn-outline-action">
                   <i class="bi bi-cloud-check-fill text-primary"></i> Executar Vitrine Conectada
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- CARD ROTEIRO 6 -->
+          <div class="roteiro-card" id="card-roteiro-6" data-card-id="card-roteiro-6">
+            <div class="roteiro-card-media">
+              <img src="roteiro-6/preview.svg" alt="Navegador, Flask e MariaDB: CRUD em duas partes"
+                class="roteiro-card-img" loading="lazy">
+              <div class="destaque-ribbon-badge"><i class="bi bi-pin-angle-fill me-1"></i> Foco Atual da Turma</div>
+            </div>
+            <div class="roteiro-top-meta">
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="roteiro-id-badge"><i class="bi bi-database-fill"></i> Roteiro #06</span>
+                <span class="status-badge"><i class="bi bi-server"></i> Banco de dados na prática</span>
+              </div>
+              <button type="button" class="btn-destaque-card" onclick="alternarDestaqueCard('card-roteiro-6')"
+                title="Marcar este card como foco principal da turma">
+                <i class="bi bi-star"></i> <span class="destaque-btn-label">Destacar</span>
+              </button>
+            </div>
+            <h3 class="roteiro-title">CRUD com MariaDB &amp; Vitrine Comunitária</h3>
+            <p class="roteiro-card-desc">
+              Primeiro, um cadastro simples de categorias com CRUD completo. Depois, a adaptação
+              da Vitrine de SQLite para MariaDB, usando o servidor disponível no XAMPP do laboratório.
+            </p>
+            <button type="button" class="btn-toggle-roteiro-detalhes"
+              onclick="alternarDetalhesCardRoteiro('card-roteiro-6')"
+              aria-label="Expandir ou recolher recursos e ações do Roteiro 6">
+              <span class="txt-toggle">Recursos e Ações</span>
+              <i class="bi bi-chevron-down toggle-icon ms-1"></i>
+            </button>
+            <div class="roteiro-card-detalhes">
+              <div class="card-quick-meta">
+                <span class="quick-meta-pill indigo"><i class="bi bi-arrow-repeat"></i> CRUD completo</span>
+                <span class="quick-meta-pill indigo"><i class="bi bi-database-fill"></i> MariaDB / XAMPP</span>
+                <span class="quick-meta-pill indigo"><i class="bi bi-layers"></i> Flask + Fetch</span>
+              </div>
+              <div class="roteiro-focus-box">
+                <i class="bi bi-database-check text-success"></i>
+                <span><strong>Foco Prático:</strong> Comprovar cada gravação no phpMyAdmin,
+                  entender as transações e adaptar a infraestrutura que a turma já conhece.</span>
+              </div>
+              <div class="roteiro-card-actions">
+                <a href="roteiro-6/main.pdf" target="_blank" rel="noopener"
+                  class="btn-action btn-primary-action">
+                  <i class="bi bi-file-earmark-pdf"></i> Parte 1: CRUD Introdutório
+                </a>
+                <a href="roteiro-6/tarefa-guiada.pdf" target="_blank" rel="noopener"
+                  class="btn-action btn-primary-action">
+                  <i class="bi bi-file-earmark-check"></i> Parte 2: Vitrine no MariaDB
+                </a>
+                <a href="roteiro-6/index.html" target="_blank" rel="noopener"
+                  class="btn-action btn-outline-action">
+                  <i class="bi bi-pc-display"></i> Guia do Laboratório &amp; Projetos
+                </a>
+                <a href="roteiro-6/parte-1.zip" download class="btn-action btn-outline-action">
+                  <i class="bi bi-download"></i> Código Parte 1
+                </a>
+                <a href="roteiro-6/parte-2.zip" download class="btn-action btn-outline-action">
+                  <i class="bi bi-download"></i> Código Parte 2
                 </a>
               </div>
             </div>
@@ -6056,6 +6128,30 @@ Para consolidar os conteúdos de interface responsiva (Bootstrap 5), manipulaç�
                 </tr>
 
                 <tr>
+                  <td><strong class="text-heading font-outfit fs-6">Roteiro 06 — Parte 1 (PDF)</strong></td>
+                  <td><span class="small text-muted">CRUD introdutório de categorias com Flask e MariaDB.</span></td>
+                  <td><a href="roteiro-6/main.pdf" target="_blank" rel="noopener">Abrir PDF</a></td>
+                  <td class="text-center">
+                    <button class="copy-btn py-1 px-2"
+                      onclick="copySimpleLink('https://chameoandre.github.io/CST-Sistemas-para-internet-programacao-para-internet-2/roteiro-6/main.pdf', this)">
+                      <i class="bi bi-clipboard me-1"></i> Copiar
+                    </button>
+                  </td>
+                </tr>
+
+                <tr>
+                  <td><strong class="text-heading font-outfit fs-6">Roteiro 06 — Parte 2 (PDF)</strong></td>
+                  <td><span class="small text-muted">Adaptação da Vitrine e migração opcional do SQLite.</span></td>
+                  <td><a href="roteiro-6/tarefa-guiada.pdf" target="_blank" rel="noopener">Abrir PDF</a></td>
+                  <td class="text-center">
+                    <button class="copy-btn py-1 px-2"
+                      onclick="copySimpleLink('https://chameoandre.github.io/CST-Sistemas-para-internet-programacao-para-internet-2/roteiro-6/tarefa-guiada.pdf', this)">
+                      <i class="bi bi-clipboard me-1"></i> Copiar
+                    </button>
+                  </td>
+                </tr>
+
+                <tr>
                   <td>
                     <strong class="text-heading font-outfit fs-6"><i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i> Plano de Ensino</strong>
                   </td>
@@ -6394,6 +6490,7 @@ Para consolidar os conteúdos de interface responsiva (Bootstrap 5), manipulaç�
                   <li><a href="javascript:void(0)" onclick="navegarViaMenuBB('tab-roteiros', 'card-roteiro-3')" class="bb-sublink"><span class="bb-bullet">›</span> Roteiro #03 — POO &amp; Calculadora de Pedidos</a></li>
                   <li><a href="javascript:void(0)" onclick="navegarViaMenuBB('tab-roteiros', 'card-roteiro-4')" class="bb-sublink"><span class="bb-bullet">›</span> Roteiro #04 — Vitrine Comunitária &amp; Catálogo</a></li>
                   <li><a href="javascript:void(0)" onclick="navegarViaMenuBB('tab-roteiros', 'card-roteiro-5')" class="bb-sublink"><span class="bb-bullet">›</span> Roteiro #05 — Fetch API, JSON &amp; Backend Flask</a></li>
+                  <li><a href="javascript:void(0)" onclick="navegarViaMenuBB('tab-roteiros', 'card-roteiro-6')" class="bb-sublink"><span class="bb-bullet">›</span> Roteiro #06 — CRUD &amp; MariaDB no XAMPP</a></li>
                 </ul>
               </div>
               <div class="bb-col-group">

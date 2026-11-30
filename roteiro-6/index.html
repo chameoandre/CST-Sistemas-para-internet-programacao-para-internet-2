@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Roteiro 06 — Do formulário ao MariaDB | ProgWeb 2</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #163b4a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f3f7f6; line-height: 1.65; }
+    main { max-width: 1040px; margin: auto; padding: 32px 24px 64px; }
+    a { color: #096242; text-underline-offset: 3px; }
+    .hero { width: 100%; border-radius: 24px; margin: 24px 0; }
+    h1 { font-size: clamp(1.8rem, 4vw, 2.7rem); line-height: 1.15; margin-bottom: 16px; }
+    h2 { font-size: 1.5rem; line-height: 1.3; }
+    .label { color: #126347; font-weight: 750; letter-spacing: .08em; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+    article, .lab { background: white; padding: 28px; border: 1px solid #cedfd8;
+      border-radius: 18px; margin-bottom: 24px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+    .button { display: inline-block; background: #126347; color: white; padding: 12px 18px;
+      border-radius: 9px; text-decoration: none; font-weight: 650; }
+    .secondary { background: #e7f1ed; color: #12533e; }
+    .note { border-left: 4px solid #b17a10; padding: 12px 18px; background: #fff8e8; }
+    code { overflow-wrap: anywhere; }
+    li { margin-bottom: 10px; }
+    @media (max-width: 650px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="../index.html#tab-roteiros">← Dashboard da disciplina</a>
+    <p class="label">PROGRAMAÇÃO PARA A INTERNET 2 · IFSC GAROPABA</p>
+    <h1>Do formulário ao banco de dados</h1>
+    <p>Um cadastro pequeno para compreender o CRUD. Depois, a mesma técnica
+      aplicada à Vitrine Comunitária com Flask e MariaDB.</p>
+    <img class="hero" src="preview.svg"
+      alt="Fluxo: navegador com Fetch envia ao Flask, que grava no MariaDB">
+    <div class="grid">
+      <article>
+        <p class="label">PARTE 1 · CONSTRUIR E ENTENDER</p>
+        <h2>Meu primeiro CRUD com MariaDB</h2>
+        <p>Uma tabela de categorias com ID e nome. Uma tela para cadastrar, listar,
+          editar e excluir. Confira cada mudança no phpMyAdmin.</p>
+        <p><strong>Você vai praticar:</strong> SQL, conexão, rotas HTTP, Fetch e persistência.</p>
+        <div class="actions">
+          <a class="button" href="main.pdf" target="_blank" rel="noopener">Abrir Parte 1 (PDF)</a>
+          <a class="button secondary" href="parte-1.zip" download>Baixar projeto 1</a>
+        </div>
+      </article>
+      <article>
+        <p class="label">PARTE 2 · APLICAR E ADAPTAR</p>
+        <h2>A Vitrine Comunitária no MariaDB</h2>
+        <p>Adapte a infraestrutura do Roteiro 05. Preserve o contrato REST,
+          valide a gravação e experimente a migração opcional do SQLite.</p>
+        <p><strong>Você vai praticar:</strong> camadas, transações, erros e migração de dados.</p>
+        <div class="actions">
+          <a class="button" href="tarefa-guiada.pdf" target="_blank" rel="noopener">
+            Abrir Parte 2 (PDF)
+          </a>
+          <a class="button secondary" href="parte-2.zip" download>Baixar projeto 2</a>
+        </div>
+      </article>
+    </div>
+    <section class="lab">
+      <h2>Como usar no laboratório</h2>
+      <ol>
+        <li>Baixe e extraia o projeto da parte escolhida. Cada ZIP inclui a aplicação,
+          os scripts SQL e instruções de execução.</li>
+        <li>Inicie MariaDB no XAMPP e Apache para abrir o phpMyAdmin.
+          Execute os SQL indicados no PDF com a conta administrativa do laboratório.</li>
+        <li>Crie o ambiente Python, instale os requisitos e copie
+          <code>backend/.env.example</code> para <code>backend/.env</code>.
+          Ajuste as credenciais de acordo com o professor.</li>
+        <li>Execute a API Flask na porta 5000 e o frontend por HTTP na porta 5500.
+          O PDF contém os comandos completos para Windows, Linux e macOS.</li>
+        <li>Realize as quatro operações, confira os registros no phpMyAdmin
+          e reinicie a API para comprovar a persistência.</li>
+      </ol>
+      <p class="note">Esta página distribui os materiais. Flask e MariaDB são executados
+        no computador do laboratório; o GitHub Pages não hospeda esses servidores.</p>
+      <p><a href="https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/tree/main/roteiro-6"
+        target="_blank" rel="noopener">Consultar todos os arquivos no GitHub</a></p>
+    </section>
+    <p>Pré-requisitos: Roteiros 04 e 05. A Parte 1 prepara o caminho para a Parte 2.</p>
+  </main>
+</body>
+</html>

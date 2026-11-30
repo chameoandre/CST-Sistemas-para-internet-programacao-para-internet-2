@@ -1,0 +1,99 @@
+# Roteiro 06 — CRUD com MariaDB e adaptação da Vitrine
+
+Dois roteiros completos com os mesmos arquivos de código exibidos nos PDFs.
+
+- **Parte 1:** [PDF](main.pdf), [fonte](content.tex), [aplicação](parte-1/).
+  Cadastro de categorias com `id` e `nome`; CRUD completo sem LocalStorage.
+- **Parte 2:** [PDF](tarefa-guiada.pdf), [fonte](tarefa-guiada-content.tex),
+  [aplicação](parte-2/). Vitrine com Flask/MariaDB e migração opcional de SQLite.
+
+## Preparação do laboratório
+
+Python >= 3.9, MariaDB >= 10.3 (XAMPP) e acesso administrativo ao phpMyAdmin.
+Cada estudante/dupla usa seu banco local. O exemplo assume porta 3306.
+A conta de aplicação tem somente SELECT/INSERT/UPDATE/DELETE.
+
+1. Inicie MySQL/MariaDB no XAMPP e Apache para abrir `http://localhost/phpmyadmin/`.
+2. Como administrador, execute `sql/00-preparar-banco.sql` e `sql/01-categorias.sql`.
+   Para a Parte 2, execute também `sql/02-servicos.sql`.
+3. A senha nos exemplos é **didática, de uso local**. Combine a senha com o professor,
+   ajuste o SQL antes de criar as contas e o `.env` de cada parte. Não use root na API.
+   `CREATE USER IF NOT EXISTS` não muda senha de conta existente.
+4. Abra o backend da parte desejada e crie um ambiente virtual.
+
+### Windows (PowerShell, a partir da raiz da UC)
+
+```powershell
+cd roteiro-6/parte-1/backend
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+Edite `.env` com a configuração do banco e inicie:
+
+```powershell
+.venv\Scripts\python.exe app.py
+```
+
+Se `python` não existir, use `py -3` para criar o ambiente.
+Em outro terminal, na raiz da UC:
+
+```powershell
+cd roteiro-6/parte-1/frontend
+python -m http.server 5500 --bind 127.0.0.1
+```
+
+### Linux/macOS (alternativa)
+
+```sh
+cd roteiro-6/parte-1/backend
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+cp .env.example .env
+```
+
+Edite `.env`; inicie `.venv/bin/python app.py`. Em outro terminal, na raiz da UC:
+
+```sh
+cd roteiro-6/parte-1/frontend
+python3 -m http.server 5500 --bind 127.0.0.1
+```
+
+Abra `http://127.0.0.1:5500`. O CORS autoriza frontend local na porta 5500.
+Para a Parte 2, pare os servidores da Parte 1 e repita com a pasta `parte-2`.
+Ao trocar de parte na mesma URL, use Ctrl+Shift+R para recarregar sem cache.
+O status `http://127.0.0.1:5000/api/status` executa SELECT real no banco.
+
+## Comprovar o aprendizado
+
+Cadastre, consulte, edite, exclua e confira o SQL no phpMyAdmin. Reinicie a API
+para confirmar persistência. Pare o MariaDB para comprovar erro sem falso sucesso.
+Na Parte 2, confirme o contrato `/api/servicos` e o preço no banco.
+Os PDFs detalham os checkpoints, a entrega e a migração opcional.
+
+## Migração opcional
+
+Com APIs paradas, faça uma cópia do SQLite do Roteiro 05 como `vitrine-origem.db`
+no backend da Parte 2. Prepare uma tabela `servicos` vazia no MariaDB.
+Execute pelo Python do ambiente: `python migrar_sqlite.py vitrine-origem.db`.
+O script lê a origem sem modificá-la, preserva IDs, confirma o lote inteiro ou o
+reverte e recusa destino ocupado. Não importa dados do LocalStorage.
+
+## Publicação e manutenção
+
+GitHub Pages distribui os PDFs e arquivos; não executa Flask ou MariaDB.
+Baixe o ZIP no [guia de acesso](index.html) e execute localmente.
+O Roteiro 05 foi preservado para comparação. A nova Vitrine mantém o contrato REST,
+com apresentação simplificada e erros explícitos em lugar de fallback automático.
+Categorias e serviços ainda não têm relacionamento: isso é desafio complementar.
+
+Os arquivos `.env` e ambientes virtuais são ignorados pelo Git. `.env.example`
+contém somente configuração didática. Nunca publique credenciais reais.
+
+Compile, dentro de `roteiro-6/`, com `tectonic main.tex` e
+`tectonic tarefa-guiada.tex`. Os PDFs usam `\tcbinputlisting` para incluir os
+arquivos executáveis diretamente. Ao mudar código distribuído, recompile ambos.
+
+Referências: [XAMPP](https://www.apachefriends.org/faq_windows),
+[PyMySQL](https://pymysql.readthedocs.io/en/latest/user/examples.html).

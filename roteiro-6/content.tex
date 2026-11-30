@@ -1,0 +1,283 @@
+\capaRoteiro{\faDatabase}{Meu primeiro CRUD com MariaDB}{Parte 1 — Da teoria de banco de dados para um cadastro que funciona}
+  {\chip{\faServer}{Flask + MariaDB}\hspace{4pt}
+   \chip{\faCode}{CRUD completo}\hspace{4pt}
+   \chip{\faLayerGroup}{Roteiro 06}}
+\cartoesUC{Cadastro de categorias com uma tabela, uma tela e quatro operações reais}
+\begin{boxObjetivos}
+\begin{itemize}
+\item Relacionar as ações da interface com HTTP e os comandos SQL.
+\item Criar uma tabela com chave primária e identificador automático.
+\item Conectar Python ao MariaDB e executar consultas parametrizadas.
+\item Cadastrar, consultar, editar e excluir categorias pela interface.
+\item Comprovar a persistência no phpMyAdmin e após reiniciar o Flask.
+\end{itemize}
+\end{boxObjetivos}
+\begin{mapaAula}
+\etapaMapa{azulMedio}{1}{Entender}{O caminho de um registro (Seção~\ref{sec:contexto})}
+\etapaMapa{verdeVivo}{2}{Preparar}{XAMPP, tabela e conexão (Seção~\ref{sec:banco})}
+\etapaMapa{ambar}{3}{Implementar}{API e frontend modular (Seção~\ref{sec:codigo})}
+\etapaMapa{roxo}{4}{Comprovar}{CRUD e persistência (Seção~\ref{sec:testes})}
+\end{mapaAula}
+\section{Onde este roteiro se encaixa}\label{sec:contexto}
+\trilhaRoteiros{6}
+
+No Roteiro 04, você organizou o JavaScript em camadas. No Roteiro 05, usou
+Fetch e Flask, incluindo persistência SQLite na Vitrine. Agora usamos um
+\textbf{servidor MariaDB}, já disponível no XAMPP do laboratório.
+Começaremos com um problema menor: cadastrar categorias de serviços, como
+Tecnologia, Alimentação e Artesanato. Uma categoria terá apenas \textbf{id e nome}.
+
+\begin{conceito}{Quem conversa com quem?}
+O navegador envia HTTP ao Flask. O Flask valida os dados e envia SQL ao MariaDB.
+O banco responde ao Flask, que devolve JSON ao navegador.
+\textbf{A senha do banco fica somente no backend.}
+XAMPP inicia o MariaDB; o servidor HTTP da nossa API continua sendo o Flask.
+\end{conceito}
+
+\begin{boxCroqui}[A tela que vamos construir]
+CATEGORIAS DE SERVIÇOS
+Nome da categoria: [Tecnologia                    ]
+[Salvar]  [Cancelar edição]  [Recarregar]
+ID | Nome        | Ações
+ 1 | Tecnologia  | [Editar] [Excluir]
+\end{boxCroqui}
+
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{\textwidth}{RYYY}
+\cabecalho \cab{Ação} & \cab{HTTP} & \cab{SQL} & \cab{Resultado} \\
+Cadastrar & POST & INSERT & Novo registro e ID \\
+Consultar & GET & SELECT & Lista de categorias \\
+Editar & PUT & UPDATE & Mesmo ID, novo nome \\
+Excluir & DELETE & DELETE & Registro removido \\
+\end{tabularx}
+
+\begin{dica}{Uma primeira aula que cabe em etapas}
+Sugestão: 30 minutos de preparação e SQL, 50 de API, 60 de interface e 40 de testes
+em dupla. Faça os checkpoints antes de seguir. Se necessário, distribua a prática
+em dois encontros. O código completo está nos arquivos que acompanham o roteiro.
+\end{dica}
+
+\section{Preparar o banco do laboratório}\label{sec:banco}
+\passo{1.1}{Iniciar os serviços e abrir o phpMyAdmin}
+Abra o painel do XAMPP. Inicie o serviço \textbf{MySQL/MariaDB} e o
+\textbf{Apache}. Abra \url{http://localhost/phpmyadmin/}.
+O Apache atende o phpMyAdmin; não é ele que executa nossa aplicação Python.
+Confirme a versão do MariaDB (10.3 ou superior), a porta e o acesso administrativo
+com o professor. Neste roteiro adotamos MariaDB local na porta 3306.
+Se a porta ou a senha forem diferentes, ajuste a configuração; não reinstale o XAMPP.
+
+\passo{1.2}{Criar banco e usuário da aplicação}
+No phpMyAdmin, abra a aba SQL no nível do servidor. Execute o arquivo completo
+\path{roteiro-6/sql/00-preparar-banco.sql}. O administrador prepara a estrutura;
+a aplicação usará uma conta com permissões somente para o CRUD.
+A senha abaixo é \textbf{um exemplo local de aula}, a ser combinada com o professor.
+\manterJunto{15}
+\tcbinputlisting{janela,listing file={sql/00-preparar-banco.sql},
+title={\pontosJanela\detokenize{sql/00-preparar-banco.sql}},listing options={style=txt}}
+
+\passo{1.3}{Criar a primeira tabela}
+Execute o arquivo a seguir na aba SQL. \texttt{PRIMARY KEY} identifica uma linha;
+\texttt{AUTO\_INCREMENT} gera o ID. \texttt{NOT NULL} exige um valor e
+\texttt{UNIQUE} impede nomes duplicados segundo a comparação do banco.
+A aplicação também rejeita nomes vazios. \texttt{InnoDB} oferece transações.
+\manterJunto{7}
+\tcbinputlisting{janela,listing file={sql/01-categorias.sql},
+title={\pontosJanela\detokenize{sql/01-categorias.sql}},listing options={style=txt}}
+
+\begin{boxTeste}[Checkpoint: estrutura pronta]
+Atualize a árvore do phpMyAdmin. Abra o banco \texttt{progweb2\_mariadb} e a tabela
+\texttt{categorias}. Confira as duas colunas e que a tabela está vazia.
+Execute \texttt{SELECT id, nome FROM categorias;} para comprovar.
+\end{boxTeste}
+
+\section{Criar a API e a interface}\label{sec:codigo}
+\passo{2.1}{Organizar os arquivos}
+Abra a pasta da UC no editor. Crie a estrutura abaixo ou acompanhe os arquivos
+prontos em \path{roteiro-6/parte-1/}. Todos os blocos deste PDF leem diretamente
+os arquivos distribuídos: o código do roteiro é o mesmo do exemplo executável.
+\begin{arvore}
+parte-1/
+|-- backend/
+|   |-- requirements.txt
+|   |-- .env.example
+|   |-- .env                 (cópia local; não publicar)
+|   |-- db.py
+|   |-- app.py
+|-- frontend/
+    |-- index.html
+    |-- js/
+        |-- main.js
+        |-- services/categoriaService.js
+        |-- views/categoriaView.js
+        |-- utils/formatters.js
+\end{arvore}
+
+\passo{2.2}{Instalar as dependências em ambiente isolado}
+Use Python 3.9 ou superior. No terminal, a partir da raiz da UC:
+\begin{saida}[Windows — PowerShell]
+cd roteiro-6/parte-1/backend
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
+\end{saida}
+Se o Windows não reconhecer \texttt{python}, use \texttt{py -3} na criação do ambiente.
+Chamamos o Python do ambiente diretamente, sem depender de ativação do PowerShell.
+\begin{saida}[Linux ou macOS — alternativa ao bloco Windows]
+cd roteiro-6/parte-1/backend
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+cp .env.example .env
+\end{saida}
+\manterJunto{4}
+\tcbinputlisting{janela,listing file={parte-1/backend/requirements.txt},
+title={\pontosJanela\detokenize{backend/requirements.txt}},listing options={style=txt}}
+
+Flask fornece as rotas HTTP; Flask-CORS autoriza o frontend local de outra porta;
+PyMySQL é o conector Python para MariaDB; python-dotenv carrega o arquivo local
+\texttt{.env}. Mesmo com ``MySQL'' no nome, o conector atende MariaDB.
+
+\passo{2.3}{Configurar a conexão}
+Edite o arquivo \texttt{.env} criado no passo anterior. Host, porta, banco,
+usuário e senha devem corresponder ao que foi criado no phpMyAdmin.
+\manterJunto{6}
+\tcbinputlisting{janela,listing file={parte-1/backend/.env.example},
+title={\pontosJanela\detokenize{backend/.env.example — copiar para .env}},listing options={style=txt}}
+\manterJunto{24}
+\tcbinputlisting{janela,listing file={parte-1/backend/db.py},
+title={\pontosJanela\detokenize{backend/db.py}},listing options={style=py}}
+
+\begin{conceito}{Conexão, cursor e transação}
+\texttt{connect()} abre uma conexão. O cursor executa SQL e lê resultados.
+\texttt{DictCursor} devolve dicionários com os nomes das colunas.
+\texttt{commit()} confirma as alterações. Ao fechar uma conexão sem confirmar,
+a transação pendente é descartada. Os blocos \texttt{with} fecham cursor e conexão,
+inclusive quando ocorre uma exceção.
+\end{conceito}
+
+\passo{2.4}{Implementar as quatro operações no Flask}
+Crie \texttt{app.py} completo. Leia nesta ordem: status, validação, GET, POST, PUT
+e DELETE. Cada função de rota usa a conexão do passo anterior.
+\textbf{Não concatene os valores do formulário no SQL}: os marcadores
+\texttt{\%s} recebem os dados no segundo argumento de \texttt{execute()}.
+A tupla \texttt{(nome,)} tem vírgula porque contém um único elemento.
+\tcbinputlisting{janela,listing file={parte-1/backend/app.py},
+title={\pontosJanela\detokenize{backend/app.py}},listing options={style=py}}
+
+\begin{conceito}{Por que verificar a existência antes do UPDATE?}
+Salvar o mesmo nome de um registro existente também é uma operação válida.
+Uma atualização pode não alterar linhas por manter os valores atuais; isso não
+significa que o ID não existe. Por isso consultamos o ID antes de atualizar.
+O DELETE verifica quantas linhas realmente foram removidas.
+\end{conceito}
+
+\passo{2.5}{Iniciar e testar a API antes de criar a tela}
+No terminal do backend, execute apenas o comando do seu sistema:
+\begin{saida}[Windows]
+.venv\Scripts\python.exe app.py
+\end{saida}
+\begin{saida}[Linux ou macOS]
+.venv/bin/python app.py
+\end{saida}
+Mantenha esse terminal aberto. Abra \url{http://127.0.0.1:5000/api/status} e
+\url{http://127.0.0.1:5000/api/categorias}. O status testa uma consulta real ao banco;
+a lista inicial deve ser \texttt{[]}. Se o terminal mostrar porta em uso, encerre
+com Ctrl+C somente a API anterior iniciada por você.
+
+\passo{3.1}{Criar a página completa}
+O formulário usa ID oculto para distinguir cadastro e edição. Os IDs do HTML
+serão usados nos módulos JavaScript. Incluímos o CSS Bootstrap por CDN e o
+arquivo de entrada com \texttt{type="module"}.
+\tcbinputlisting{janela,listing file={parte-1/frontend/index.html},
+title={\pontosJanela\detokenize{frontend/index.html}},listing options={style=html}}
+
+\passo{3.2}{Criar o utilitário de segurança da apresentação}
+O nome digitado deve aparecer como texto, inclusive se contiver sinais de HTML.
+O utilitário é puro: recebe um valor e devolve texto escapado; não acessa o DOM.
+\manterJunto{6}
+\tcbinputlisting{janela,listing file={parte-1/frontend/js/utils/formatters.js},
+title={\pontosJanela\detokenize{js/utils/formatters.js}},listing options={style=js}}
+
+\passo{3.3}{Concentrar o HTTP no serviço}
+O serviço envia JSON e verifica \texttt{resposta.ok}. Fetch não transforma
+automaticamente HTTP 404, 409 ou 503 em exceção. A resposta 204 não tem corpo:
+por isso não chamamos \texttt{json()} nesse caso. Não usamos LocalStorage.
+\manterJunto{34}
+\tcbinputlisting{janela,listing file={parte-1/frontend/js/services/categoriaService.js},
+title={\pontosJanela\detokenize{js/services/categoriaService.js}},listing options={style=js}}
+
+\passo{3.4}{Renderizar a lista e o retorno das operações}
+A view cuida do DOM. Cada botão guarda o ID em \texttt{data-id}; o nome visível
+passa pelo utilitário de escape antes de entrar no HTML.
+\manterJunto{21}
+\tcbinputlisting{janela,listing file={parte-1/frontend/js/views/categoriaView.js},
+title={\pontosJanela\detokenize{js/views/categoriaView.js}},listing options={style=js}}
+
+\passo{3.5}{Conectar os eventos aos serviços e às views}
+O arquivo de entrada mantém a última lista em memória, preenche o formulário
+na edição e pede confirmação na exclusão. O botão Salvar fica desabilitado
+durante o envio. A tela só anuncia gravação depois de a API confirmar.
+\tcbinputlisting{janela,listing file={parte-1/frontend/js/main.js},
+title={\pontosJanela\detokenize{js/main.js}},listing options={style=js}}
+
+\passo{3.6}{Servir o frontend por HTTP}
+Abra outro terminal a partir da raiz da UC. Não abra o HTML com duplo clique.
+\begin{saida}[Windows — segundo terminal]
+cd roteiro-6/parte-1/frontend
+python -m http.server 5500 --bind 127.0.0.1
+\end{saida}
+No Linux/macOS, use \texttt{python3} nesse último comando.
+Abra \url{http://127.0.0.1:5500}. Também pode usar Live Server na porta 5500.
+O CORS da API autoriza \texttt{localhost:5500} e \texttt{127.0.0.1:5500}.
+
+\section{Testar e explicar cada operação}\label{sec:testes}
+\begin{enumerate}
+\item Cadastre Tecnologia. Anote o ID mostrado na tabela e confira o mesmo registro
+no phpMyAdmin com \texttt{SELECT id, nome FROM categorias ORDER BY id;}.
+\item Cadastre Artesanato. Edite esse registro para Artesanato local.
+Confira que o nome mudou, mas o ID permaneceu igual.
+\item Salve novamente sem mudar o nome: deve funcionar. Cancele outra edição
+sem salvar e confira que o banco não mudou.
+\item Exclua Artesanato local, confirme e confira a remoção no phpMyAdmin.
+O próximo ID pode deixar uma lacuna: identificador não é contador de linhas.
+\item Tente cadastrar Tecnologia novamente: deve aparecer erro de duplicidade
+(HTTP 409), sem criar uma segunda linha.
+\item Recarregue a página. Encerre apenas o Flask com Ctrl+C, reinicie a API e
+confira que Tecnologia continua lá. O dado pertence ao banco, não ao processo Python.
+\item Pare o MariaDB no XAMPP, tente uma operação e leia a mensagem de erro.
+Reinicie o banco e use Recarregar. A tela não pode anunciar uma gravação local.
+\end{enumerate}
+
+\begin{boxTeste}[Checkpoint: evidência do CRUD completo]
+Entregue quatro evidências identificadas como C, R, U e D, mais um SELECT no
+phpMyAdmin após reiniciar a API. Em dupla, um integrante opera e o outro explica
+qual rota e qual SQL executam cada ação; depois troquem os papéis.
+\end{boxTeste}
+
+\subsection{Diagnóstico sem adivinhação}
+\begin{itemize}
+\item \textbf{Connection refused / HTTP 503:} confira serviço, host e porta do MariaDB.
+\item \textbf{Access denied:} confira usuário, senha e host da conta criada pelo administrador.
+\item \textbf{Unknown database / table does not exist:} execute os arquivos SQL na ordem.
+\item \textbf{ModuleNotFoundError:} instale os requisitos com o mesmo Python que executa a API.
+\item \textbf{API inacessível / erro de CORS:} confira Flask na porta 5000 e frontend HTTP na 5500.
+\end{itemize}
+
+\begin{checklist}
+\begin{itemize}
+\item[\caixaMarcar] Consigo identificar navegador, API, conector e servidor de banco.
+\item[\caixaMarcar] As quatro operações funcionam e são visíveis no phpMyAdmin.
+\item[\caixaMarcar] Validação e duplicidade aparecem como erro, sem falso sucesso.
+\item[\caixaMarcar] Os dados permanecem após reiniciar a API.
+\item[\caixaMarcar] Não publiquei o arquivo .env nem credenciais reais.
+\end{itemize}
+\end{checklist}
+\begin{dica}{Próximo passo}
+Na Parte 2, substituiremos o SQLite da Vitrine Comunitária pelo MariaDB,
+preservando os endpoints e os nomes dos campos que o frontend conhece.
+\end{dica}
+\section*{Referências oficiais}
+\begin{itemize}
+\item \url{https://www.apachefriends.org/faq_windows}
+\item \url{https://pymysql.readthedocs.io/en/latest/user/installation.html}
+\item \url{https://pymysql.readthedocs.io/en/latest/user/examples.html}
+\end{itemize}

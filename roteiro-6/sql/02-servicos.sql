@@ -1,0 +1,12 @@
+USE progweb2_mariadb;
+CREATE TABLE IF NOT EXISTS servicos (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  nome VARCHAR(120) NOT NULL,
+  categoria VARCHAR(80) NOT NULL,
+  bairro VARCHAR(100) NOT NULL,
+  precoBase DECIMAL(10,2) NOT NULL,
+  telefone VARCHAR(30) NOT NULL,
+  descricao TEXT NOT NULL,
+  dataCadastro VARCHAR(40) NOT NULL,
+  PRIMARY KEY (id)
+) ENGINE=InnoDB;

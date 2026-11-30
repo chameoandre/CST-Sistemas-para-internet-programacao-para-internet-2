@@ -1,0 +1,4 @@
+body { background: #f3f6f9; color: #173247; font-size: 1rem; }
+.hero { background: linear-gradient(120deg, #13334d, #11664a); color: white; }
+.card { border: 1px solid #d4dfe6; border-radius: 1rem; }
+.card-text { white-space: pre-wrap; }
