@@ -1,6 +1,6 @@
 /** Configuração pública na mesma aba Demandas e no mesmo JSON do backend existente. */
 import { ETAPAS_CRONOGRAMA, REGISTRO_CRONOGRAMA_ID, criarCronogramaPadrao }
-  from '../config/cronogramaData.js';
+  from '../config/cronogramaData.js?v=20261130_sigaa';
 
 const CHAVE_CACHE = 'progweb2_cronograma_publicado_v1';
 const CHAVE_RASCUNHO = 'progweb2_cronograma_rascunho_v1';
@@ -8,6 +8,30 @@ const ids = new Set(ETAPAS_CRONOGRAMA.map(etapa => etapa.id));
 
 export function ehRegistroCronograma(registro) {
   return String((registro && registro.id) || '').toUpperCase() === REGISTRO_CRONOGRAMA_ID;
+}
+
+function dataCalendarioValida(data) {
+  if (typeof data !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return false;
+  const instante = new Date(`${data}T12:00:00Z`);
+  return Number.isFinite(instante.getTime()) && instante.toISOString().slice(0, 10) === data;
+}
+
+function normalizarDatasEtapas(entrada = {}) {
+  if (!entrada || Array.isArray(entrada) || typeof entrada !== 'object') {
+    throw new Error('Datas das etapas inválidas.');
+  }
+  const resultado = {};
+  for (const [id, periodo] of Object.entries(entrada)) {
+    if (!ids.has(id) || !periodo || !dataCalendarioValida(periodo.inicio)) {
+      throw new Error('Informe uma data inicial válida para a etapa.');
+    }
+    const fim = periodo.fim || '';
+    if (fim && (!dataCalendarioValida(fim) || fim < periodo.inicio)) {
+      throw new Error('A data final deve ser válida e igual ou posterior à inicial.');
+    }
+    resultado[id] = { inicio: periodo.inicio, fim };
+  }
+  return resultado;
 }
 
 export function normalizarCronograma(valor) {
@@ -28,6 +52,7 @@ export function normalizarCronograma(valor) {
     esquema: 1, etapaAtual: valor.etapaAtual,
     concluidas: [...new Set(valor.concluidas)].filter(id => id !== valor.etapaAtual),
     pontoAtual: valor.pontoAtual.trim(), orientacao: valor.orientacao.trim(),
+    datasEtapas: normalizarDatasEtapas(valor.datasEtapas),
     versaoId: String(valor.versaoId || '').slice(0, 100), atualizadoEm,
     autor: String(valor.autor || '').slice(0, 100)
   };

@@ -3301,6 +3301,33 @@
       .cronograma-etapa { grid-template-columns: 44px minmax(0, 1fr); gap: 0.75rem; }
       .cronograma-etapa > .status-badge { grid-column: 2; justify-self: start; }
     }
+    /* Histórico SIGAA e planejamento anterior: preservar evidências e lacunas. */
+    .cronograma-visoes { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+    .cronograma-visoes button[aria-pressed="true"] {
+      border-color: var(--accent-emerald);
+      color: var(--text-heading);
+      background: var(--bg-card-hover);
+      box-shadow: inset 0 -3px 0 var(--accent-emerald);
+    }
+    .cronograma-tabela { color: var(--text-main); font-size: var(--fs-body-sm); }
+    .cronograma-tabela th { font-size: var(--fs-small); white-space: normal; }
+    .cronograma-tabela time { white-space: nowrap; font-family: var(--font-mono); }
+    .cronograma-tabela td { vertical-align: top; }
+    .cronograma-mes, .cronograma-plano-anterior, .cronograma-nota-evidencias {
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+      margin-bottom: 0.85rem;
+      background: var(--bg-card);
+    }
+    .cronograma-mes summary { cursor: pointer; font-weight: 700; text-transform: capitalize; }
+    .cronograma-plano-anterior h4, .cronograma-nota-evidencias h4 { font-size: var(--fs-body); }
+    .cronograma-plano-anterior p { margin-bottom: 0; }
+    .cronograma-nota-evidencias { border-left: 4px solid var(--accent-amber); }
+    .cronograma-marcacao { font-weight: 700; font-size: var(--fs-small); }
+    .marcacao-verde { color: var(--bs-success-text-emphasis); }
+    .marcacao-azul { color: var(--bs-primary-text-emphasis); }
+    [data-cronograma-painel] > h3 { font-size: 1.2rem; color: var(--text-heading); }
 </style>
 </head>
 
@@ -4040,9 +4067,9 @@
         <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap mb-3">
           <div>
             <h2 class="panel-title mb-1"><i class="bi bi-clock-history text-success"></i>
-              Cronograma de atividades e ponto atual da UC</h2>
-            <p class="panel-subtitle mb-0">Percurso realizado, Roteiro 06 em andamento e fechamento previsto.
-              As etapas podem abranger mais de um encontro.</p>
+              Cronograma da UC: histórico, datas e ponto atual</h2>
+            <p class="panel-subtitle mb-0">Datas e tópicos transcritos das capturas do SIGAA, planejamento anterior preservado
+              e acompanhamento atual da turma.</p>
           </div>
           <a href="encerramento_do_semestre/plano_de_ensino.pdf" target="_blank" rel="noopener"
             class="btn-action btn-outline-action">
@@ -4057,6 +4084,7 @@
           <p id="cronogramaOrientacao" class="mb-3"></p>
           <a id="materialAtualCronograma" href="roteiro-6/main.pdf" target="_blank" rel="noopener"
             class="btn-action btn-primary-action"><i class="bi bi-file-earmark-pdf"></i> Abrir material atual</a>
+          <p id="cronogramaDatasEtapa" class="mt-3 mb-1"></p>
           <p id="cronogramaConcluidas" class="mt-3 mb-1"></p>
           <p id="cronogramaData" class="text-muted small mb-0"></p>
         </section>
@@ -4076,6 +4104,18 @@
                   <label for="cronogramaPontoInput" class="form-label">Onde paramos nesta etapa?</label>
                   <input id="cronogramaPontoInput" class="form-control" maxlength="180"
                     placeholder="Ex.: Passo 2.3b — configurar a conexão com o banco">
+                </div>
+                <div class="col-lg-6">
+                  <label for="cronogramaDataInicio" class="form-label">Data confirmada desta etapa (opcional)</label>
+                  <input id="cronogramaDataInicio" type="date" class="form-control">
+                </div>
+                <div class="col-lg-6">
+                  <label for="cronogramaDataFim" class="form-label">Até (opcional)</label>
+                  <input id="cronogramaDataFim" type="date" class="form-control">
+                </div>
+                <div class="col-12">
+                  <p class="text-muted small mb-0">Informe datas efetivamente confirmadas.
+                    Em branco, a etapa continua sem data atribuída pelo docente.</p>
                 </div>
                 <div class="col-12">
                   <label for="cronogramaOrientacaoInput" class="form-label">Orientação para a turma</label>
@@ -4103,7 +4143,56 @@
           </p>
         </details>
 
-        <div id="listaCronograma" class="timeline-list" aria-label="Etapas da unidade curricular"></div>
+        <div class="cronograma-visoes mb-4" role="group" aria-label="Visualizações do cronograma">
+          <button type="button" data-cronograma-visao="sigaa" aria-pressed="true"
+            class="btn-action btn-outline-action">Histórico e datas do SIGAA</button>
+          <button type="button" data-cronograma-visao="plano" aria-pressed="false"
+            class="btn-action btn-outline-action">Planejamento anterior · 20 tópicos</button>
+          <button type="button" data-cronograma-visao="andamento" aria-pressed="false"
+            class="btn-action btn-outline-action">Andamento dos roteiros e da SNCT</button>
+        </div>
+
+        <section data-cronograma-painel="sigaa" aria-labelledby="tituloHistoricoSigaa">
+          <h3 id="tituloHistoricoSigaa">Conteúdos registrados no SIGAA</h3>
+          <p>Os oito tópicos abaixo preservam os títulos e os intervalos da primeira captura.
+            Os vínculos com os materiais são indicados na última coluna.</p>
+          <div class="table-responsive">
+            <table class="table cronograma-tabela">
+              <caption>Transcrição da captura de Conteúdo Programado fornecida pelo docente.</caption>
+              <thead><tr><th scope="col">Intervalo no SIGAA</th><th scope="col">Descrição registrada</th>
+                <th scope="col">Correspondência com os materiais</th></tr></thead>
+              <tbody id="historicoTopicosSigaa"></tbody>
+            </table>
+          </div>
+          <aside class="cronograma-nota-evidencias my-4">
+            <h4>Numeração diferente: SNCT e MariaDB</h4>
+            <p>O tópico chamado <strong>Roteiro 6 em 27/10</strong> trata da produção para a SNCT.
+              O <strong>Roteiro 06 de MariaDB</strong> é a atividade atual e sua data ainda não foi
+              identificada nos registros apresentados.</p>
+          </aside>
+          <h3>Dias indicados no calendário gráfico</h3>
+          <p><strong>33 dias verdes</strong> entre agosto e novembro e <strong>8 datas em dezembro</strong>
+            com números azuis, sem fundo verde. O calendário não informa sozinho qual conteúdo foi ministrado.</p>
+          <div id="historicoCalendarioSigaa"></div>
+          <details class="cronograma-mes mt-3">
+            <summary>Critérios de conferência e informações ainda pendentes</summary>
+            <ul id="historicoNotasSigaa" class="mt-3"></ul>
+          </details>
+        </section>
+
+        <section data-cronograma-painel="plano" aria-labelledby="tituloPlanejamentoAnterior" hidden>
+          <h3 id="tituloPlanejamentoAnterior">Planejamento anterior preservado</h3>
+          <p>Os 20 tópicos do cronograma anterior estão mantidos abaixo para comparação com o realizado.
+            O texto é uma referência histórica: suas menções a prazos e atividades não representam
+            automaticamente a situação atual. As datas confirmadas estão na visão do SIGAA.</p>
+          <div id="planejamentoAnteriorCronograma"></div>
+        </section>
+
+        <section data-cronograma-painel="andamento" aria-label="Andamento dos roteiros" hidden>
+          <h3>Acompanhamento dos roteiros e da SNCT</h3>
+          <p>Este resumo acompanha o ponto publicado pelo docente. Ele complementa o histórico de aulas.</p>
+          <div id="listaCronograma" class="timeline-list" aria-label="Etapas da unidade curricular"></div>
+        </section>
       </div>
     </div>
 
@@ -7259,6 +7348,6 @@ Para consolidar os conteúdos de interface responsiva (Bootstrap 5), manipulaç�
   </footer>
 
   <!-- FRONTEND MODULARIZADO COM ES6 MODULES -->
-  <script type="module" src="js/app.js?v=20261125_1110"></script>
+  <script type="module" src="js/app.js?v=20261130_sigaa"></script>
 </body>
 </html>

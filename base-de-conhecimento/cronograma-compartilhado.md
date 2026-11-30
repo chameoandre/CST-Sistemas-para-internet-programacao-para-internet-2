@@ -2,7 +2,12 @@
 
 ## Percurso e edição
 
-O cronograma operacional usa etapas de trabalho, sem converter automaticamente
+O cronograma oferece três visões: histórico/datas do SIGAA, planejamento anterior
+com seus 20 tópicos preservados e acompanhamento atual dos roteiros. A transcrição
+e os critérios estão em `reconciliacao-cronograma-sigaa-2026.md`. A marcação verde
+não determina sozinha o conteúdo ministrado; datas sem associação permanecem pendentes.
+
+O acompanhamento usa etapas de trabalho, sem converter automaticamente
 roteiros em número de aulas ou datas. A ordem reflete o percurso informado pelo
 docente: Roteiros 01–05, preparação e execução dos cursos da SNCT, Roteiro 06 e
 fechamento. O Roteiro 06 é o ponto atual e a última etapa técnica prevista.
@@ -27,7 +32,7 @@ O plano de ensino em PDF é um documento separado do cronograma operacional.
 - Registro reservado: `CFG-CRONOGRAMA-UC`, projeto `CONFIGURACAO_UC`, tipo
   `configuracao_cronograma`, instrumento `CONFIG`, sem pontuação de atividade.
 - `descricao`: JSON com `esquema`, `etapaAtual`, `concluidas`, `pontoAtual`,
-  `orientacao`, `versaoId`, `atualizadoEm` e `autor`. Limite de 4.000 caracteres
+  `orientacao`, `datasEtapas`, `versaoId`, `atualizadoEm` e `autor`. Limite de 4.000 caracteres
   compatível com o escritor atual do backend; campos possuem limites menores.
 - Gravação sempre com `notificarEmail: false` e destinatários vazios.
 - Não requer nova ação nem nova implantação do Apps Script.
@@ -41,11 +46,19 @@ o backend continua usando o upsert existente, sem transação de comparação de
 Falhas preservam o rascunho e a última versão publicada, sem promover um rascunho
 local a estado compartilhado.
 
+`datasEtapas` é opcional para manter compatibilidade com registros anteriores.
+Cada chave é um ID de etapa conhecido e contém `{inicio: "AAAA-MM-DD", fim: ""}`;
+o fim é opcional. Datas precisam existir no calendário e formar intervalo válido.
+O docente informa datas confirmadas no formulário, mantendo a transcrição do SIGAA
+separada dessas informações. Não preencher datas do MariaDB a partir dos commits.
+
 ## Cache e responsabilidades
 
 - `progweb2_cronograma_publicado_v1`: última versão compartilhada recebida.
 - `progweb2_cronograma_rascunho_v1`: formulário ainda não publicado.
 - `js/config/cronogramaData.js`: percurso e valores padrão.
+- `js/config/cronogramaHistoricoData.js`: capturas SIGAA e os 20 tópicos recuperados.
+- `js/views/cronogramaHistoricoView.js`: histórico, calendário e planejamento anterior.
 - `js/services/cronogramaService.js`: validação, cache, serialização e confirmação.
 - `js/views/cronogramaView.js`: formulário, etapa atual, lista e resumo dos roteiros.
 - `js/app.js`: integra o módulo à sincronização e ao modo docente já existentes.

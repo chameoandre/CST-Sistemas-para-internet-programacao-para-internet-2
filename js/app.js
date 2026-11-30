@@ -15,8 +15,8 @@ import * as SnctView from "./views/snctView.js";
 import * as RubricasView from "./views/rubricasView.js";
 import * as DemandasView from "./views/demandasView.js";
 import { inicializarCronograma, receberAtualizacaoCronograma, atualizarControlesCronograma }
-  from "./views/cronogramaView.js";
-import { ehRegistroCronograma } from "./services/cronogramaService.js";
+  from "./views/cronogramaView.js?v=20261130_sigaa";
+import { ehRegistroCronograma } from "./services/cronogramaService.js?v=20261130_sigaa";
 
 
 // Exportação no namespace window.ProgWeb2

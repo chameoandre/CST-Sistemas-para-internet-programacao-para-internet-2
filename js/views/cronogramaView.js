@@ -1,10 +1,12 @@
-import { ETAPAS_CRONOGRAMA, criarCronogramaPadrao } from '../config/cronogramaData.js';
+import { ETAPAS_CRONOGRAMA, criarCronogramaPadrao } from '../config/cronogramaData.js?v=20261130_sigaa';
 import {
   carregarCronograma, carregarRascunhoCronograma, salvarRascunhoCronograma,
   limparRascunhoCronograma, guardarCronogramaConfirmado, extrairCronograma,
   publicarCronograma, lerCronogramaRemoto
-} from '../services/cronogramaService.js';
+} from '../services/cronogramaService.js?v=20261130_sigaa';
 import { escapeHtml } from '../utils/formatters.js';
+import { renderizarHistoricoCronograma, inicializarVisoesCronograma, intervaloBR }
+  from './cronogramaHistoricoView.js?v=20261130_sigaa';
 
 let estado = carregarCronograma();
 let contexto;
@@ -13,6 +15,7 @@ let publicando = false;
 let rascunhoRevisado = false;
 let versaoBase = estado.versaoId;
 let ultimoFoco;
+let datasEdicao = {};
 const el = id => document.getElementById(id);
 
 function etapaAtual() { return ETAPAS_CRONOGRAMA.find(item => item.id === estado.etapaAtual); }
@@ -28,6 +31,10 @@ export function renderizarCronograma() {
   el('cronogramaTituloAtual').textContent = atual.titulo;
   el('cronogramaPontoAtual').textContent = estado.pontoAtual || atual.descricao;
   el('cronogramaOrientacao').textContent = estado.orientacao;
+  const periodoAtual = (estado.datasEtapas || {})[estado.etapaAtual];
+  el('cronogramaDatasEtapa').textContent = periodoAtual
+    ? 'Data informada pelo docente: ' + intervaloBR(periodoAtual.inicio, periodoAtual.fim)
+    : 'Data desta etapa ainda não informada pelo docente. Consulte os registros do SIGAA abaixo.';
   el('cronogramaConcluidas').textContent = `${estado.concluidas.length} de `
     + `${ETAPAS_CRONOGRAMA.length} etapas marcadas como concluídas`;
   el('cronogramaData').textContent = estado.atualizadoEm
@@ -52,6 +59,8 @@ export function renderizarCronograma() {
       <div class="timeline-content">
         <h3>${escapeHtml(etapa.titulo)}</h3>
         <p>${escapeHtml(etapa.descricao)}</p>
+        ${(estado.datasEtapas || {})[etapa.id] ? `<p class="text-muted small">Data informada pelo docente:
+          ${intervaloBR(estado.datasEtapas[etapa.id].inicio, estado.datasEtapas[etapa.id].fim)}</p>` : ''}
         ${etapa.material ? `<a href="${etapa.material}" target="_blank" rel="noopener">Abrir roteiro</a>` : ''}
       </div>
       <span class="status-badge ${corrente ? 'text-bg-success' : concluida ? 'status-done' : 'status-next'}">
@@ -63,11 +72,20 @@ export function renderizarCronograma() {
     if (contexto) contexto.destacarRoteiro(atual.card || '');
     ultimoFoco = chaveFoco;
   }
+  renderizarHistoricoCronograma(estado);
   if (!sujo && !publicando) preencherFormulario(estado);
 }
 
+function preencherDatasDaEtapa() {
+  const periodo = datasEdicao[el('cronogramaEtapaAtual').value] || {};
+  el('cronogramaDataInicio').value = periodo.inicio || '';
+  el('cronogramaDataFim').value = periodo.fim || '';
+}
+
 function preencherFormulario(valor) {
+  datasEdicao = JSON.parse(JSON.stringify(valor.datasEtapas || {}));
   el('cronogramaEtapaAtual').value = valor.etapaAtual;
+  preencherDatasDaEtapa();
   el('cronogramaPontoInput').value = valor.pontoAtual;
   el('cronogramaOrientacaoInput').value = valor.orientacao;
   el('cronogramaListaConcluidas').querySelectorAll('input').forEach(campo => {
@@ -79,8 +97,14 @@ function preencherFormulario(valor) {
 }
 
 function lerFormulario() {
+  const datas = { ...datasEdicao };
+  const etapaId = el('cronogramaEtapaAtual').value;
+  const inicio = el('cronogramaDataInicio').value;
+  const fim = el('cronogramaDataFim').value;
+  if (inicio || fim) datas[etapaId] = { inicio, fim };
+  else delete datas[etapaId];
   return {
-    ...estado, etapaAtual: el('cronogramaEtapaAtual').value,
+    ...estado, etapaAtual: etapaId, datasEtapas: datas,
     pontoAtual: el('cronogramaPontoInput').value,
     orientacao: el('cronogramaOrientacaoInput').value,
     concluidas: [...el('cronogramaListaConcluidas').querySelectorAll('input:checked')]
@@ -88,14 +112,17 @@ function lerFormulario() {
   };
 }
 
-function guardarRascunho() {
+function guardarRascunho(evento) {
+  if (evento && evento.target.id === 'cronogramaEtapaAtual') preencherDatasDaEtapa();
   el('cronogramaListaConcluidas').querySelectorAll('input').forEach(campo => {
     campo.disabled = campo.value === el('cronogramaEtapaAtual').value;
     if (campo.disabled) campo.checked = false;
   });
   sujo = true;
   try {
-    salvarRascunhoCronograma(lerFormulario());
+    const rascunho = lerFormulario();
+    salvarRascunhoCronograma(rascunho);
+    datasEdicao = rascunho.datasEtapas;
     feedback('Rascunho neste navegador. Use Publicar para atualizar o que a turma vê.');
   } catch (erro) { feedback(erro.message, true); }
 }
@@ -132,6 +159,7 @@ export function receberAtualizacaoCronograma(registros) {
 export function inicializarCronograma(opcoes) {
   contexto = opcoes;
   if (!el('formCronograma')) return;
+  inicializarVisoesCronograma();
   el('cronogramaEtapaAtual').innerHTML = ETAPAS_CRONOGRAMA.map(etapa =>
     `<option value="${etapa.id}">${escapeHtml(etapa.titulo)}</option>`).join('');
   el('cronogramaListaConcluidas').innerHTML = ETAPAS_CRONOGRAMA.map(etapa =>

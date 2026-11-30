@@ -28,7 +28,7 @@ const root = path.resolve(__dirname, '..');
     if (modules.has(file)) return modules.get(file);
     const module = new vm.SourceTextModule(fs.readFileSync(file, 'utf8'), { context, identifier: file });
     modules.set(file, module);
-    await module.link(specifier => load(path.resolve(path.dirname(file), specifier)));
+    await module.link(specifier => load(path.resolve(path.dirname(file), specifier.split('?')[0])));
     return module;
   }
   const module = await load(path.join(root, 'js/services/cronogramaService.js'));
@@ -39,6 +39,38 @@ const root = path.resolve(__dirname, '..');
   assert.equal(initial.etapaAtual, 'roteiro-06-parte-1');
   assert(initial.concluidas.includes('snct-execucao'));
   assert.equal(data.ETAPAS_CRONOGRAMA[6].id, 'snct-execucao');
+  const historyModule = await load(path.join(root, 'js/config/cronogramaHistoricoData.js'));
+  await historyModule.evaluate();
+  const history = historyModule.namespace;
+  assert.equal(history.TOPICOS_SIGAA.length, 8);
+  assert.equal(history.DIAS_CALENDARIO_SIGAA.filter(d => d.marcacao === 'verde').length, 33);
+  assert.equal(history.DIAS_CALENDARIO_SIGAA.filter(d => d.marcacao === 'azul-sem-verde').length, 8);
+  assert.equal(history.PLANEJAMENTO_ANTERIOR.length, 20);
+  assert(history.PLANEJAMENTO_ANTERIOR.some(item => item.titulo.includes('Vite')));
+  assert(history.PLANEJAMENTO_ANTERIOR.some(item => item.titulo.includes('Single Page')));
+  assert.equal(history.topicosNaData('2026-08-18').length, 2, 'preservar a sobreposição dos tópicos');
+  assert.equal(history.topicosNaData('2026-08-04').length, 0, 'não atribuir conteúdo por adivinhação');
+  assert(!history.DIAS_CALENDARIO_SIGAA.some(d => d.data === '2026-10-28'));
+  assert(history.TOPICOS_SIGAA.find(t => t.inicio === '2026-10-27').titulo.includes('SNCT'));
+  assert(!history.TOPICOS_SIGAA.some(t => t.titulo.includes('MariaDB')));
+  for (const dia of history.DIAS_CALENDARIO_SIGAA) {
+    assert([2, 3].includes(new Date(dia.data + 'T12:00:00Z').getUTCDay()));
+  }
+  const old = { ...initial, versaoId: 'versao-existente' };
+  delete old.datasEtapas;
+  assert.equal(service.normalizarCronograma(old).versaoId, 'versao-existente');
+  assert.equal(JSON.stringify(service.normalizarCronograma(old).datasEtapas), '{}');
+  for (const periodo of [
+    { inicio: '2026-02-30', fim: '' },
+    { inicio: '2026-12-02', fim: '2026-12-01' },
+    { inicio: '', fim: '2026-12-01' }
+  ]) assert.throws(() => service.normalizarCronograma({ ...initial,
+    datasEtapas: { [initial.etapaAtual]: periodo } }));
+  const dated = service.normalizarCronograma({ ...initial, datasEtapas: {
+    [initial.etapaAtual]: { inicio: '2026-12-01', fim: '2026-12-02' }
+  } });
+  assert.equal(dated.datasEtapas[initial.etapaAtual].inicio, '2026-12-01');
+
   assert.throws(() => service.normalizarCronograma({ ...initial, etapaAtual: 'inexistente' }));
   assert.throws(() => service.normalizarCronograma({ ...initial, pontoAtual: 'x'.repeat(181) }));
   assert.throws(() => service.normalizarCronograma({ ...initial, orientacao: 'x'.repeat(1201) }));
@@ -57,7 +89,7 @@ const root = path.resolve(__dirname, '..');
   assert.equal(service.carregarRascunhoCronograma().pontoAtual, 'Ainda não publicado');
 
   let posted;
-  const confirmed = await service.publicarCronograma(initial, async (action, payload) => {
+  const confirmed = await service.publicarCronograma(dated, async (action, payload) => {
     assert.equal(action, 'criarDemanda');
     assert.equal(payload.notificarEmail, false);
     assert.equal(payload.destinatariosEmails.length, 0);
@@ -66,6 +98,7 @@ const root = path.resolve(__dirname, '..');
     return { ok: true };
   }, '');
   assert(confirmed.versaoId);
+  assert.equal(confirmed.datasEtapas[initial.etapaAtual].fim, '2026-12-02');
   assert.equal(confirmed.etapaAtual, initial.etapaAtual);
   service.guardarCronogramaConfirmado(confirmed);
   assert.equal(service.carregarCronograma().versaoId, confirmed.versaoId);
@@ -106,5 +139,6 @@ const root = path.resolve(__dirname, '..');
   const extracted = service.extrairCronograma(returned);
   assert.equal(extracted.versaoId, confirmed.versaoId);
   assert.equal(extracted.pontoAtual, initial.pontoAtual);
-  console.log('OK: validação, rascunho isolado, publicação confirmada, conflito, resposta opaca e contrato Apps Script sem e-mails.');
+  assert.equal(extracted.datasEtapas[initial.etapaAtual].inicio, '2026-12-01');
+  console.log('OK: validação, rascunho isolado, publicação confirmada, conflito, resposta opaca e contrato Apps Script sem e-mails, datas válidas e preservação dos registros SIGAA e do planejamento anterior.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

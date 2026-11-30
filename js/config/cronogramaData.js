@@ -41,6 +41,6 @@ export function criarCronogramaPadrao() {
     pontoAtual: 'Preparação do MariaDB e organização dos arquivos da aplicação',
     orientacao: 'Depois dos cursos da SNCT, seguimos com o Roteiro 06. '
       + 'Esta é a etapa técnica final prevista; o fechamento será ajustado pelo docente.',
-    versaoId: '', atualizadoEm: '', autor: ''
+    datasEtapas: {}, versaoId: '', atualizadoEm: '', autor: ''
   };
 }
