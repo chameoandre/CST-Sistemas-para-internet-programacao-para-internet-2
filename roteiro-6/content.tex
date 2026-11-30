@@ -74,15 +74,44 @@ para \texttt{.env}, conforme as instruções de configuração.
 \passo{1.1}{Iniciar os serviços e abrir o phpMyAdmin}
 Abra o painel do XAMPP. Inicie o serviço \textbf{MySQL/MariaDB} e o
 \textbf{Apache}. Abra \url{http://localhost/phpmyadmin/}.
+Se o Apache estiver configurado na porta 8000, como na instalação local usada
+na captura deste roteiro, abra \url{http://localhost:8000/phpmyadmin/}.
+Essa é a porta do Apache; a porta do MariaDB continua sendo configurada
+separadamente no \texttt{DB\_PORT}.
 O Apache atende o phpMyAdmin; não é ele que executa nossa aplicação Python.
 Confirme a versão do MariaDB (10.3 ou superior), a porta e o acesso administrativo
 com o professor. Neste roteiro adotamos MariaDB local na porta 3306.
 Se a porta ou a senha forem diferentes, ajuste a configuração; não reinstale o XAMPP.
 
 \passo{1.2}{Criar banco e usuário da aplicação}
-No phpMyAdmin, abra a aba SQL no nível do servidor. Execute o arquivo completo
-\path{roteiro-6/sql/00-preparar-banco.sql}. O administrador prepara a estrutura;
-a aplicação usará uma conta com permissões somente para o CRUD.
+A Figura~\ref{fig:phpmyadmin-sql-servidor} mostra a tela de referência para
+executar o SQL preparatório. Observe o cabeçalho \textbf{Servidor: localhost}:
+neste momento, trabalhamos no nível do servidor, antes de escolher um banco.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/phpmyadmin-sql-servidor.png}
+\caption{phpMyAdmin na aba SQL do servidor: a área branca recebe o código e
+ o botão Executar fica no canto inferior direito do formulário.
+ Captura da instalação local do XAMPP; a aparência pode variar no laboratório.}
+\label{fig:phpmyadmin-sql-servidor}
+\end{figure}
+
+\begin{enumerate}
+\item Abra o phpMyAdmin com a conta administrativa indicada pelo professor.
+Se algum banco estiver selecionado, clique em \textbf{Servidor: localhost}
+no cabeçalho para voltar ao nível do servidor.
+\item Clique na aba \textbf{SQL}, destacada na imagem.
+\item Abra o arquivo \path{roteiro-6/sql/00-preparar-banco.sql} pelo link abaixo,
+copie todo o conteúdo e cole na área branca do editor SQL.
+\item Clique em \textbf{Executar}, no canto inferior direito do formulário.
+\item Confira as mensagens de sucesso. Atualize a árvore de navegação à esquerda
+e procure o banco \texttt{progweb2\_mariadb}. No próximo passo, criaremos a tabela.
+\end{enumerate}
+
+O administrador prepara a estrutura e os usuários; a aplicação usará uma conta
+com permissões somente para o CRUD. Se a conta não permitir criar bancos ou
+usuários, solicite essa preparação ao professor antes de prosseguir.
 A senha abaixo é \textbf{um exemplo local de aula}, a ser combinada com o professor.
 \manterJunto{15}
 \noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/sql/00-preparar-banco.sql}{\faGithub\ Abrir 00-preparar-banco.sql no GitHub}\par
