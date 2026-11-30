@@ -3232,6 +3232,29 @@
       align-self: start;
       min-width: 0;
     }
+    /* Identificação dos roteiros: número maior e contraste nos dois temas. */
+    :root {
+      --fs-roteiro-numero: 1.75rem;
+      --roteiro-numero-cor: #064e3b;
+    }
+    [data-theme="dark"] {
+      --roteiro-numero-cor: #6ee7b7;
+    }
+    .roteiro-card:not(.roteiro-card-snct) .roteiro-id-badge {
+      gap: 0.5rem;
+      padding: 0.35rem 0.65rem;
+    }
+    .roteiro-id-rotulo {
+      font-size: var(--fs-small);
+      color: var(--text-heading);
+    }
+    .roteiro-id-numero {
+      font-size: var(--fs-roteiro-numero);
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      color: var(--roteiro-numero-cor);
+    }
 </style>
 </head>
 
@@ -3523,7 +3546,7 @@
             </div>
             <div class="roteiro-top-meta">
               <div class="d-flex align-items-center gap-2 flex-wrap">
-                <span class="roteiro-id-badge"><i class="bi bi-database-fill"></i> Roteiro #06</span>
+                <span class="roteiro-id-badge"><i class="bi bi-database-fill"></i> <span class="roteiro-id-rotulo">Roteiro</span> <strong class="roteiro-id-numero">#06</strong></span>
                 <span class="status-badge"><i class="bi bi-server"></i> Banco de dados na prática</span>
               </div>
               <button type="button" class="btn-destaque-card" onclick="alternarDestaqueCard('card-roteiro-6')"
@@ -3586,7 +3609,7 @@
             <div class="roteiro-top-meta">
               <div class="d-flex align-items-center gap-2 flex-wrap">
                 <span class="roteiro-id-badge" style="background: rgba(99, 102, 241, 0.12); color: #6366f1; border: 1px solid rgba(99, 102, 241, 0.25);">
-                  <i class="bi bi-hdd-network-fill"></i> Roteiro #05
+                  <i class="bi bi-hdd-network-fill"></i> <span class="roteiro-id-rotulo">Roteiro</span> <strong class="roteiro-id-numero">#05</strong>
                 </span>
                 <span class="status-badge" style="background: rgba(99, 102, 241, 0.12); color: #6366f1; border: 1px solid rgba(99, 102, 241, 0.25);">
                   <i class="bi bi-cloud-arrow-down-fill"></i> Módulo 3 (Próxima Etapa)
@@ -3645,7 +3668,7 @@
             <div class="roteiro-top-meta">
               <div class="d-flex align-items-center gap-2 flex-wrap">
                 <span class="roteiro-id-badge" style="background: rgba(124, 58, 237, 0.12); color: var(--accent-purple); border: 1px solid rgba(124, 58, 237, 0.25);">
-                  <i class="bi bi-shop"></i> Roteiro #04
+                  <i class="bi bi-shop"></i> <span class="roteiro-id-rotulo">Roteiro</span> <strong class="roteiro-id-numero">#04</strong>
                 </span>
                 <span class="status-badge" style="background: rgba(124, 58, 237, 0.12); color: var(--accent-purple); border: 1px solid rgba(124, 58, 237, 0.3);">
                   <i class="bi bi-stars"></i> Módulo 2 (Em Aula)
@@ -3698,7 +3721,7 @@
             <div class="roteiro-top-meta">
               <div class="d-flex align-items-center gap-2 flex-wrap">
                 <span class="roteiro-id-badge" style="background: rgba(16, 185, 129, 0.12); color: var(--accent-emerald); border: 1px solid rgba(16, 185, 129, 0.25);">
-                  <i class="bi bi-calculator-fill"></i> Roteiro #03
+                  <i class="bi bi-calculator-fill"></i> <span class="roteiro-id-rotulo">Roteiro</span> <strong class="roteiro-id-numero">#03</strong>
                 </span>
                 <span class="status-badge status-current" style="font-size: 0.8125rem;">
                   <i class="bi bi-clock-history"></i> Ativa no SIGAA (14 envios)
@@ -3751,7 +3774,7 @@
             <div class="roteiro-top-meta">
               <div class="d-flex align-items-center gap-2 flex-wrap">
                 <span class="roteiro-id-badge" style="background: rgba(245, 158, 11, 0.12); color: var(--accent-amber); border: 1px solid rgba(245, 158, 11, 0.25);">
-                  <i class="bi bi-code-slash"></i> Roteiro #02
+                  <i class="bi bi-code-slash"></i> <span class="roteiro-id-rotulo">Roteiro</span> <strong class="roteiro-id-numero">#02</strong>
                 </span>
                 <span class="status-badge status-done"><i class="bi bi-check-circle-fill"></i> Concluído em Aula</span>
               </div>
@@ -3805,7 +3828,7 @@
             <div class="roteiro-top-meta">
               <div class="d-flex align-items-center gap-2 flex-wrap">
                 <span class="roteiro-id-badge" style="background: rgba(2, 132, 199, 0.12); color: var(--accent-blue); border: 1px solid rgba(2, 132, 199, 0.25);">
-                  <i class="bi bi-bootstrap-fill"></i> Roteiro #01
+                  <i class="bi bi-bootstrap-fill"></i> <span class="roteiro-id-rotulo">Roteiro</span> <strong class="roteiro-id-numero">#01</strong>
                 </span>
                 <span class="status-badge status-done"><i class="bi bi-check-circle-fill"></i> Concluído em Aula</span>
               </div>
