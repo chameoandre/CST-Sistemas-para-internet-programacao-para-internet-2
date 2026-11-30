@@ -8020,12 +8020,13 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
     // =========================================================================
     // GERENCIAMENTO DO CARD EM DESTAQUE VISUAL (FOCO DA TURMA)
     // =========================================================================
-    const STORAGE_KEY_CARD_DESTAQUE = 'progweb2_card_destaque_v1';
+    // Nova revisão do foco: visitantes com a preferência antiga começam no Roteiro 06.
+    const STORAGE_KEY_CARD_DESTAQUE = 'progweb2_card_destaque_v2';
 
     function initDestaqueCards() {
       const salvo = localStorage.getItem(STORAGE_KEY_CARD_DESTAQUE);
-      // Se não houver nada salvo, o card da SNCT é o foco ativo inicial
-      const cardInicial = (salvo !== null) ? salvo : 'card-roteiro-snct';
+      // O Roteiro 06 é o foco inicial; escolhas feitas nesta revisão continuam salvas.
+      const cardInicial = (salvo !== null) ? salvo : 'card-roteiro-6';
       aplicarDestaqueCard(cardInicial, false);
       if (cardInicial) {
         const cAlvo = document.getElementById(cardInicial);

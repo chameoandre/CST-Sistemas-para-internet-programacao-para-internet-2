@@ -59,6 +59,19 @@ importados por este roteiro. Uma fila offline exigiria outra atividade de
 sincronização, com IDs, duplicidade e conflitos explicitamente tratados.
 \end{atencao}
 
+\begin{repositorio}{Arquivos desta prática no GitHub}
+Abra a \href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/tree/main/roteiro-6/parte-2}{pasta da Parte 2}
+e a \href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/tree/main/roteiro-6/sql}{pasta de scripts SQL}.
+Para obter um arquivo, abra-o e clique em \textbf{Download raw file}
+(ícone de download na barra do arquivo). Se o botão estiver em um menu,
+abra o menu de ações do arquivo. Também é possível usar \textbf{Raw} e
+\textbf{Salvar como}, mantendo o nome e a extensão originais.
+Crie as pastas conforme a árvore deste roteiro. Os links abaixo de cada passo
+abrem o arquivo completo correspondente; não é necessário baixar um ZIP.
+O arquivo \texttt{.env.example} deve ser salvo com esse nome e depois copiado
+para \texttt{.env}, conforme as instruções de configuração.
+\end{repositorio}
+
 \section{Preparar a tabela e o ambiente}\label{sec:banco}
 \passo{1.1}{Reutilizar o servidor preparado na Parte 1}
 Inicie MariaDB no XAMPP e Apache para acessar o phpMyAdmin. Se o banco e o usuário
@@ -71,6 +84,7 @@ preservar a interface existente. O relacionamento com a tabela de categorias
 fica como desafio final. \texttt{DECIMAL(10,2)} armazena valores com duas casas;
 a API valida o preço antes de inserir.
 \manterJunto{12}
+\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/sql/02-servicos.sql}{\faGithub\ Abrir 02-servicos.sql no GitHub}\par
 \tcbinputlisting{janela,listing file={sql/02-servicos.sql},
 title={\pontosJanela\detokenize{sql/02-servicos.sql}},listing options={style=txt}}
 
@@ -121,9 +135,11 @@ cp .env.example .env
 Edite o \texttt{.env} conforme o laboratório. Cada parte tem configuração própria;
 copiar o exemplo não recupera automaticamente a senha de outra instalação.
 \manterJunto{4}
+\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2/backend/requirements.txt}{\faGithub\ Abrir requirements.txt no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-2/backend/requirements.txt},
 title={\pontosJanela\detokenize{backend/requirements.txt}},listing options={style=txt}}
 \manterJunto{6}
+\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2/backend/.env.example}{\faGithub\ Abrir .env.example no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-2/backend/.env.example},
 title={\pontosJanela\detokenize{backend/.env.example — copiar para .env}},listing options={style=txt}}
 
@@ -131,6 +147,7 @@ title={\pontosJanela\detokenize{backend/.env.example — copiar para .env}},list
 O módulo é igual ao da Parte 1. Sai o caminho \texttt{DB\_PATH}; entram
 host, porta e credenciais. Reaproveitamos os blocos de conexão e cursor.
 \manterJunto{24}
+\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2/backend/db.py}{\faGithub\ Abrir db.py no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-2/backend/db.py},
 title={\pontosJanela\detokenize{backend/db.py}},listing options={style=py}}
 
@@ -145,6 +162,7 @@ Leia o arquivo completo procurando as cinco mudanças: conexão, marcadores
 \texttt{\%s}, cursor em dicionário, confirmação da transação e conversão do preço.
 Os códigos HTTP distinguem JSON inválido (400), validação (422), ID inexistente
 (404), conflito (409) e falha de banco (503).
+\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2/backend/app.py}{\faGithub\ Abrir app.py no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-2/backend/app.py},
 title={\pontosJanela\detokenize{backend/app.py}},listing options={style=py}}
 
@@ -167,6 +185,7 @@ Compare com \path{roteiro-5/exercicio-roteiro5/frontend/js/services/vitrineServi
 Mantemos as funções do CRUD, removemos a escrita no LocalStorage e propagamos
 a mensagem de erro da API. A view só apresenta o resultado confirmado.
 No projeto novo, substitua o arquivo pelo conteúdo completo abaixo.
+\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2/frontend/js/services/vitrineService.js}{\faGithub\ Abrir vitrineService.js no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-2/frontend/js/services/vitrineService.js},
 title={\pontosJanela\detokenize{js/services/vitrineService.js}},listing options={style=js}}
 
@@ -175,9 +194,11 @@ Inclua os dois recursos do Bootstrap: CSS para o layout e bundle JavaScript para
 o modal. A marcação declara todos os elementos que os módulos manipulam.
 O formulário inclui mensagem de erro dentro do modal para que uma recusa da API
 fique visível sem fechar nem apagar os campos preenchidos.
+\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2/frontend/index.html}{\faGithub\ Abrir index.html no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-2/frontend/index.html},
 title={\pontosJanela\detokenize{frontend/index.html}},listing options={style=html}}
 \manterJunto{4}
+\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2/frontend/styles.css}{\faGithub\ Abrir styles.css no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-2/frontend/styles.css},
 title={\pontosJanela\detokenize{frontend/styles.css}},listing options={style=txt}}
 
@@ -185,9 +206,11 @@ title={\pontosJanela\detokenize{frontend/styles.css}},listing options={style=txt
 Os utilitários escapam texto e formatam preço. A view gera os cards, mostra
 carregamento e apresenta mensagens. Nenhum desses arquivos executa SQL.
 \manterJunto{11}
+\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2/frontend/js/utils/formatters.js}{\faGithub\ Abrir formatters.js no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-2/frontend/js/utils/formatters.js},
 title={\pontosJanela\detokenize{js/utils/formatters.js}},listing options={style=js}}
 \manterJunto{33}
+\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2/frontend/js/views/vitrineView.js}{\faGithub\ Abrir vitrineView.js no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-2/frontend/js/views/vitrineView.js},
 title={\pontosJanela\detokenize{js/views/vitrineView.js}},listing options={style=js}}
 
@@ -195,6 +218,7 @@ title={\pontosJanela\detokenize{js/views/vitrineView.js}},listing options={style
 O arquivo de entrada conecta os eventos às funções de serviço. A memória mantém
 apenas a última consulta para renderização e edição; o banco é a fonte persistente.
 Na falha de gravação, o modal permanece aberto e mostra a mensagem.
+\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2/frontend/js/main.js}{\faGithub\ Abrir main.js no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-2/frontend/js/main.js},
 title={\pontosJanela\detokenize{js/main.js}},listing options={style=js}}
 
@@ -249,6 +273,7 @@ Guarde a cópia com o nome \texttt{vitrine-origem.db} na pasta backend da Parte 
 \item Execute o script abaixo. Ele abre a origem somente para leitura, preserva IDs
 e usa uma única transação no destino. Se uma inserção falhar, desfaz o lote.
 \end{enumerate}
+\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2/backend/migrar_sqlite.py}{\faGithub\ Abrir migrar\_sqlite.py no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-2/backend/migrar_sqlite.py},
 title={\pontosJanela\detokenize{backend/migrar_sqlite.py}},listing options={style=py}}
 

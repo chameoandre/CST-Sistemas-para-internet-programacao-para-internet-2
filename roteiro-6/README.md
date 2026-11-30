@@ -83,7 +83,11 @@ reverte e recusa destino ocupado. Não importa dados do LocalStorage.
 ## Publicação e manutenção
 
 GitHub Pages distribui os PDFs e arquivos; não executa Flask ou MariaDB.
-Baixe o ZIP no [guia de acesso](index.html) e execute localmente.
+Abra os arquivos da [Parte 1](parte-1/) ou da [Parte 2](parte-2/) no GitHub.
+Em cada arquivo, use **Download raw file**, ou **Raw → Salvar como**, mantendo
+nome, extensão e árvore de pastas indicada no PDF. Os scripts estão em [sql](sql/).
+Os PDFs incluem links para as pastas e para cada arquivo antes dos blocos de código.
+O [guia de acesso](index.html) reúne os links e as instruções de laboratório.
 O Roteiro 05 foi preservado para comparação. A nova Vitrine mantém o contrato REST,
 com apresentação simplificada e erros explícitos em lugar de fallback automático.
 Categorias e serviços ainda não têm relacionamento: isso é desafio complementar.

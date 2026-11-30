@@ -57,6 +57,19 @@ em dupla. Faça os checkpoints antes de seguir. Se necessário, distribua a prá
 em dois encontros. O código completo está nos arquivos que acompanham o roteiro.
 \end{dica}
 
+\begin{repositorio}{Arquivos desta prática no GitHub}
+Abra a \href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/tree/main/roteiro-6/parte-1}{pasta da Parte 1}
+e a \href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/tree/main/roteiro-6/sql}{pasta de scripts SQL}.
+Para obter um arquivo, abra-o e clique em \textbf{Download raw file}
+(ícone de download na barra do arquivo). Se o botão estiver em um menu,
+abra o menu de ações do arquivo. Também é possível usar \textbf{Raw} e
+\textbf{Salvar como}, mantendo o nome e a extensão originais.
+Crie as pastas conforme a árvore deste roteiro. Os links abaixo de cada passo
+abrem o arquivo completo correspondente; não é necessário baixar um ZIP.
+O arquivo \texttt{.env.example} deve ser salvo com esse nome e depois copiado
+para \texttt{.env}, conforme as instruções de configuração.
+\end{repositorio}
+
 \section{Preparar o banco do laboratório}\label{sec:banco}
 \passo{1.1}{Iniciar os serviços e abrir o phpMyAdmin}
 Abra o painel do XAMPP. Inicie o serviço \textbf{MySQL/MariaDB} e o
@@ -72,6 +85,7 @@ No phpMyAdmin, abra a aba SQL no nível do servidor. Execute o arquivo completo
 a aplicação usará uma conta com permissões somente para o CRUD.
 A senha abaixo é \textbf{um exemplo local de aula}, a ser combinada com o professor.
 \manterJunto{15}
+\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/sql/00-preparar-banco.sql}{\faGithub\ Abrir 00-preparar-banco.sql no GitHub}\par
 \tcbinputlisting{janela,listing file={sql/00-preparar-banco.sql},
 title={\pontosJanela\detokenize{sql/00-preparar-banco.sql}},listing options={style=txt}}
 
@@ -81,6 +95,7 @@ Execute o arquivo a seguir na aba SQL. \texttt{PRIMARY KEY} identifica uma linha
 \texttt{UNIQUE} impede nomes duplicados segundo a comparação do banco.
 A aplicação também rejeita nomes vazios. \texttt{InnoDB} oferece transações.
 \manterJunto{7}
+\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/sql/01-categorias.sql}{\faGithub\ Abrir 01-categorias.sql no GitHub}\par
 \tcbinputlisting{janela,listing file={sql/01-categorias.sql},
 title={\pontosJanela\detokenize{sql/01-categorias.sql}},listing options={style=txt}}
 
@@ -129,6 +144,7 @@ python3 -m venv .venv
 cp .env.example .env
 \end{saida}
 \manterJunto{4}
+\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/backend/requirements.txt}{\faGithub\ Abrir requirements.txt no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-1/backend/requirements.txt},
 title={\pontosJanela\detokenize{backend/requirements.txt}},listing options={style=txt}}
 
@@ -140,9 +156,11 @@ PyMySQL é o conector Python para MariaDB; python-dotenv carrega o arquivo local
 Edite o arquivo \texttt{.env} criado no passo anterior. Host, porta, banco,
 usuário e senha devem corresponder ao que foi criado no phpMyAdmin.
 \manterJunto{6}
+\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/backend/.env.example}{\faGithub\ Abrir .env.example no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-1/backend/.env.example},
 title={\pontosJanela\detokenize{backend/.env.example — copiar para .env}},listing options={style=txt}}
 \manterJunto{24}
+\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/backend/db.py}{\faGithub\ Abrir db.py no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-1/backend/db.py},
 title={\pontosJanela\detokenize{backend/db.py}},listing options={style=py}}
 
@@ -160,6 +178,7 @@ e DELETE. Cada função de rota usa a conexão do passo anterior.
 \textbf{Não concatene os valores do formulário no SQL}: os marcadores
 \texttt{\%s} recebem os dados no segundo argumento de \texttt{execute()}.
 A tupla \texttt{(nome,)} tem vírgula porque contém um único elemento.
+\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/backend/app.py}{\faGithub\ Abrir app.py no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-1/backend/app.py},
 title={\pontosJanela\detokenize{backend/app.py}},listing options={style=py}}
 
@@ -187,6 +206,7 @@ com Ctrl+C somente a API anterior iniciada por você.
 O formulário usa ID oculto para distinguir cadastro e edição. Os IDs do HTML
 serão usados nos módulos JavaScript. Incluímos o CSS Bootstrap por CDN e o
 arquivo de entrada com \texttt{type="module"}.
+\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/frontend/index.html}{\faGithub\ Abrir index.html no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-1/frontend/index.html},
 title={\pontosJanela\detokenize{frontend/index.html}},listing options={style=html}}
 
@@ -194,6 +214,7 @@ title={\pontosJanela\detokenize{frontend/index.html}},listing options={style=htm
 O nome digitado deve aparecer como texto, inclusive se contiver sinais de HTML.
 O utilitário é puro: recebe um valor e devolve texto escapado; não acessa o DOM.
 \manterJunto{6}
+\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/frontend/js/utils/formatters.js}{\faGithub\ Abrir formatters.js no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-1/frontend/js/utils/formatters.js},
 title={\pontosJanela\detokenize{js/utils/formatters.js}},listing options={style=js}}
 
@@ -202,6 +223,7 @@ O serviço envia JSON e verifica \texttt{resposta.ok}. Fetch não transforma
 automaticamente HTTP 404, 409 ou 503 em exceção. A resposta 204 não tem corpo:
 por isso não chamamos \texttt{json()} nesse caso. Não usamos LocalStorage.
 \manterJunto{34}
+\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/frontend/js/services/categoriaService.js}{\faGithub\ Abrir categoriaService.js no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-1/frontend/js/services/categoriaService.js},
 title={\pontosJanela\detokenize{js/services/categoriaService.js}},listing options={style=js}}
 
@@ -209,6 +231,7 @@ title={\pontosJanela\detokenize{js/services/categoriaService.js}},listing option
 A view cuida do DOM. Cada botão guarda o ID em \texttt{data-id}; o nome visível
 passa pelo utilitário de escape antes de entrar no HTML.
 \manterJunto{21}
+\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/frontend/js/views/categoriaView.js}{\faGithub\ Abrir categoriaView.js no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-1/frontend/js/views/categoriaView.js},
 title={\pontosJanela\detokenize{js/views/categoriaView.js}},listing options={style=js}}
 
@@ -216,6 +239,7 @@ title={\pontosJanela\detokenize{js/views/categoriaView.js}},listing options={sty
 O arquivo de entrada mantém a última lista em memória, preenche o formulário
 na edição e pede confirmação na exclusão. O botão Salvar fica desabilitado
 durante o envio. A tela só anuncia gravação depois de a API confirmar.
+\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/frontend/js/main.js}{\faGithub\ Abrir main.js no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-1/frontend/js/main.js},
 title={\pontosJanela\detokenize{js/main.js}},listing options={style=js}}
 

@@ -3421,15 +3421,19 @@
                 <i class="bi bi-layers-fill text-primary me-1"></i> 2. Trilha dos Roteiros de Aula
               </h4>
               <p class="fs-body-sm text-muted mb-2">
-                Progressão pedagógica estruturada em 5 roteiros didáticos com PDFs e códigos comentados:
+                6 roteiros com PDFs e código no GitHub, do mais recente ao mais antigo:
               </p>
               <div class="d-flex flex-column gap-1 fs-caption">
                 <div class="d-flex justify-content-between align-items-center p-1 px-2 rounded bg-body-tertiary">
-                  <span><strong>#01</strong> Bootstrap 5 &amp; Grid</span>
-                  <span class="badge bg-success-subtle text-success">Concluído</span>
+                  <span><strong>#06</strong> CRUD &amp; MariaDB</span>
+                  <span class="badge bg-primary-subtle text-primary">Em Foco</span>
                 </div>
                 <div class="d-flex justify-content-between align-items-center p-1 px-2 rounded bg-body-tertiary">
-                  <span><strong>#02</strong> jQuery &amp; LocalStorage</span>
+                  <span><strong>#05</strong> Fetch API &amp; Flask</span>
+                  <span class="badge bg-primary-subtle text-primary">Disponível</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center p-1 px-2 rounded bg-body-tertiary">
+                  <span><strong>#04</strong> Vitrine Comunitária</span>
                   <span class="badge bg-success-subtle text-success">Concluído</span>
                 </div>
                 <div class="d-flex justify-content-between align-items-center p-1 px-2 rounded bg-body-tertiary">
@@ -3437,16 +3441,12 @@
                   <span class="badge bg-success-subtle text-success">Concluído</span>
                 </div>
                 <div class="d-flex justify-content-between align-items-center p-1 px-2 rounded bg-body-tertiary">
-                  <span><strong>#04</strong> Vitrine Comunitária</span>
+                  <span><strong>#02</strong> jQuery &amp; LocalStorage</span>
                   <span class="badge bg-success-subtle text-success">Concluído</span>
                 </div>
                 <div class="d-flex justify-content-between align-items-center p-1 px-2 rounded bg-body-tertiary">
-                  <span><strong>#05</strong> Fetch API &amp; Flask</span>
-                  <span class="badge bg-primary-subtle text-primary">Em Foco</span>
-                </div>
-                <div class="d-flex justify-content-between align-items-center p-1 px-2 rounded bg-body-tertiary">
-                  <span><strong>#06</strong> CRUD &amp; MariaDB</span>
-                  <span class="badge bg-primary-subtle text-primary">Disponível</span>
+                  <span><strong>#01</strong> Bootstrap 5 &amp; Grid</span>
+                  <span class="badge bg-success-subtle text-success">Concluído</span>
                 </div>
               </div>
             </div>
@@ -3489,12 +3489,12 @@
               </span>
               <select id="selectCardDestaque" onchange="selecionarCardDestaque(this.value)" class="form-select form-select-sm font-outfit" style="width: auto; min-width: 210px; font-size: var(--fs-caption); padding: 0.25rem 1.8rem 0.25rem 0.6rem; border-color: var(--border-color); background-color: var(--bg-card); color: var(--text-main);">
                 <option value="">(Nenhum card em destaque)</option>
-                <option value="card-roteiro-1">Roteiro #01 — Bootstrap 5</option>
-                <option value="card-roteiro-2">Roteiro #02 — jQuery &amp; LocalStorage</option>
-                <option value="card-roteiro-3">Roteiro #03 — Calculadora de Pedidos</option>
-                <option value="card-roteiro-4">Roteiro #04 — Vitrine Comunitária</option>
-                <option value="card-roteiro-5">Roteiro #05 — Fetch API &amp; Flask</option>
                 <option value="card-roteiro-6">Roteiro #06 — CRUD &amp; MariaDB</option>
+                <option value="card-roteiro-5">Roteiro #05 — Fetch API &amp; Flask</option>
+                <option value="card-roteiro-4">Roteiro #04 — Vitrine Comunitária</option>
+                <option value="card-roteiro-3">Roteiro #03 — Calculadora de Pedidos</option>
+                <option value="card-roteiro-2">Roteiro #02 — jQuery &amp; LocalStorage</option>
+                <option value="card-roteiro-1">Roteiro #01 — Bootstrap 5</option>
                 <option value="card-roteiro-snct">Oficinas SNCT 2026 — Frentes Cirúrgicas</option>
               </select>
               <button type="button" onclick="limparDestaqueCards()" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: var(--fs-caption);" title="Limpar destaque visual de todos os cards">
@@ -3514,212 +3514,63 @@
 
         <div class="roteiros-grid">
 
-          <!-- CARD ROTEIRO 1 -->
-          <div class="roteiro-card" id="card-roteiro-1" data-card-id="card-roteiro-1">
+          <!-- CARD ROTEIRO 6 -->
+          <div class="roteiro-card" id="card-roteiro-6" data-card-id="card-roteiro-6">
             <div class="roteiro-card-media">
-              <img src="figures/roteiro1_bootstrap.jpg" alt="Preview Roteiro 01 - Bootstrap 5 &amp; Layout Responsivo" class="roteiro-card-img" loading="lazy">
+              <img src="roteiro-6/preview.svg" alt="Navegador, Flask e MariaDB: CRUD em duas partes"
+                class="roteiro-card-img" loading="lazy">
               <div class="destaque-ribbon-badge"><i class="bi bi-pin-angle-fill me-1"></i> Foco Atual da Turma</div>
             </div>
-
             <div class="roteiro-top-meta">
               <div class="d-flex align-items-center gap-2 flex-wrap">
-                <span class="roteiro-id-badge" style="background: rgba(2, 132, 199, 0.12); color: var(--accent-blue); border: 1px solid rgba(2, 132, 199, 0.25);">
-                  <i class="bi bi-bootstrap-fill"></i> Roteiro #01
-                </span>
-                <span class="status-badge status-done"><i class="bi bi-check-circle-fill"></i> Concluído em Aula</span>
+                <span class="roteiro-id-badge"><i class="bi bi-database-fill"></i> Roteiro #06</span>
+                <span class="status-badge"><i class="bi bi-server"></i> Banco de dados na prática</span>
               </div>
-              <button type="button" class="btn-destaque-card" onclick="alternarDestaqueCard('card-roteiro-1')" title="Marcar este card como foco principal da turma">
+              <button type="button" class="btn-destaque-card" onclick="alternarDestaqueCard('card-roteiro-6')"
+                title="Marcar este card como foco principal da turma">
                 <i class="bi bi-star"></i> <span class="destaque-btn-label">Destacar</span>
               </button>
             </div>
-
-            <h3 class="roteiro-title">Bootstrap 5 &amp; Layout Responsivo</h3>
+            <h3 class="roteiro-title">CRUD com MariaDB &amp; Vitrine Comunitária</h3>
             <p class="roteiro-card-desc">
-              Fundamentos de design mobile-first e sistema de grid de 12 colunas para criação de interfaces fluidas, cards modulares e formulários estruturados.
+              Primeiro, um cadastro simples de categorias com CRUD completo. Depois, a adaptação
+              da Vitrine de SQLite para MariaDB, usando o servidor disponível no XAMPP do laboratório.
             </p>
-
-            <button type="button" class="btn-toggle-roteiro-detalhes" onclick="alternarDetalhesCardRoteiro('card-roteiro-1')" aria-label="Expandir ou recolher recursos e ações do Roteiro 1">
-              <span class="txt-toggle">Recursos e Ações</span> <i class="bi bi-chevron-down toggle-icon ms-1"></i>
+            <button type="button" class="btn-toggle-roteiro-detalhes"
+              onclick="alternarDetalhesCardRoteiro('card-roteiro-6')"
+              aria-label="Expandir ou recolher recursos e ações do Roteiro 6">
+              <span class="txt-toggle">Recursos e Ações</span>
+              <i class="bi bi-chevron-down toggle-icon ms-1"></i>
             </button>
-
             <div class="roteiro-card-detalhes">
               <div class="card-quick-meta">
-                <span class="quick-meta-pill blue"><i class="bi bi-grid-3x3"></i> Grid 12 Col</span>
-                <span class="quick-meta-pill blue"><i class="bi bi-phone"></i> Mobile-First</span>
-                <span class="quick-meta-pill blue"><i class="bi bi-ui-radios"></i> Formulários</span>
+                <span class="quick-meta-pill indigo"><i class="bi bi-arrow-repeat"></i> CRUD completo</span>
+                <span class="quick-meta-pill indigo"><i class="bi bi-database-fill"></i> MariaDB / XAMPP</span>
+                <span class="quick-meta-pill indigo"><i class="bi bi-layers"></i> Flask + Fetch</span>
               </div>
-
               <div class="roteiro-focus-box">
-                <i class="bi bi-box-seam text-primary"></i>
-                <span><strong>Foco Prático:</strong> Prototipagem de layout estático moderno com classes utilitárias e formulários adaptáveis.</span>
+                <i class="bi bi-database-check text-success"></i>
+                <span><strong>Foco Prático:</strong> Comprovar cada gravação no phpMyAdmin,
+                  entender as transações e adaptar a infraestrutura que a turma já conhece.</span>
               </div>
-
               <div class="roteiro-card-actions">
-                <a href="roteiro-1/main.pdf" target="_blank" class="btn-action btn-primary-action">
-                  <i class="bi bi-file-earmark-pdf"></i> Guia em PDF
+                <a href="roteiro-6/main.pdf" target="_blank" rel="noopener"
+                  class="btn-action btn-primary-action">
+                  <i class="bi bi-file-earmark-pdf"></i> Parte 1: CRUD Introdutório
                 </a>
-                <a href="retomada-de-atividades-pi2/parte-1-bootstrap/index.html" target="_blank" class="btn-action btn-outline-action">
-                  <i class="bi bi-easel"></i> Slides (Parte 1)
+                <a href="roteiro-6/tarefa-guiada.pdf" target="_blank" rel="noopener"
+                  class="btn-action btn-primary-action">
+                  <i class="bi bi-file-earmark-check"></i> Parte 2: Vitrine no MariaDB
                 </a>
-              </div>
-            </div>
-          </div>
-
-          <!-- CARD ROTEIRO 2 -->
-          <div class="roteiro-card" id="card-roteiro-2" data-card-id="card-roteiro-2">
-            <div class="roteiro-card-media">
-              <img src="figures/roteiro2_jquery.jpg" alt="Preview Roteiro 02 - jQuery, DOM &amp; LocalStorage" class="roteiro-card-img" loading="lazy">
-              <div class="destaque-ribbon-badge"><i class="bi bi-pin-angle-fill me-1"></i> Foco Atual da Turma</div>
-            </div>
-
-            <div class="roteiro-top-meta">
-              <div class="d-flex align-items-center gap-2 flex-wrap">
-                <span class="roteiro-id-badge" style="background: rgba(245, 158, 11, 0.12); color: var(--accent-amber); border: 1px solid rgba(245, 158, 11, 0.25);">
-                  <i class="bi bi-code-slash"></i> Roteiro #02
-                </span>
-                <span class="status-badge status-done"><i class="bi bi-check-circle-fill"></i> Concluído em Aula</span>
-              </div>
-              <button type="button" class="btn-destaque-card" onclick="alternarDestaqueCard('card-roteiro-2')" title="Marcar este card como foco principal da turma">
-                <i class="bi bi-star"></i> <span class="destaque-btn-label">Destacar</span>
-              </button>
-            </div>
-
-            <h3 class="roteiro-title">jQuery, DOM &amp; LocalStorage</h3>
-            <p class="roteiro-card-desc">
-              Interatividade dinâmica no navegador, manipulação direta de elementos do DOM, escuta de eventos e persistência duradoura com Web Storage API.
-            </p>
-
-            <button type="button" class="btn-toggle-roteiro-detalhes" onclick="alternarDetalhesCardRoteiro('card-roteiro-2')" aria-label="Expandir ou recolher recursos e ações do Roteiro 2">
-              <span class="txt-toggle">Recursos e Ações</span> <i class="bi bi-chevron-down toggle-icon ms-1"></i>
-            </button>
-
-            <div class="roteiro-card-detalhes">
-              <div class="card-quick-meta">
-                <span class="quick-meta-pill amber"><i class="bi bi-cursor-fill"></i> Seletores $( )</span>
-                <span class="quick-meta-pill amber"><i class="bi bi-lightning-fill"></i> Eventos .on()</span>
-                <span class="quick-meta-pill amber"><i class="bi bi-database-fill"></i> localStorage (JSON)</span>
-              </div>
-
-              <div class="roteiro-focus-box">
-                <i class="bi bi-box-seam text-warning"></i>
-                <span><strong>Foco Prático:</strong> Sistema de cadastro de clientes com renderização reativa e persistência offline.</span>
-              </div>
-
-              <div class="roteiro-card-actions">
-                <a href="roteiro-2/main.pdf" target="_blank" class="btn-action btn-primary-action">
-                  <i class="bi bi-file-earmark-pdf"></i> Guia em PDF
+                <a href="roteiro-6/index.html" target="_blank" rel="noopener"
+                  class="btn-action btn-outline-action">
+                  <i class="bi bi-pc-display"></i> Guia do Laboratório &amp; Projetos
                 </a>
-                <a href="retomada-de-atividades-pi2/exercicio-retomada/index.html" target="_blank" class="btn-action btn-outline-action">
-                  <i class="bi bi-window-stack"></i> Demo Cadastro
+                <a href="https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/tree/main/roteiro-6/parte-1" target="_blank" rel="noopener" class="btn-action btn-outline-action">
+                  <i class="bi bi-github"></i> Código Parte 1 no GitHub
                 </a>
-                <a href="retomada-de-atividades-pi2/parte-2-jquery/index.html" target="_blank" class="btn-action btn-outline-action">
-                  <i class="bi bi-easel"></i> Slides (Parte 2)
-                </a>
-              </div>
-            </div>
-          </div>
-
-          <!-- CARD ROTEIRO 3 (ATIVIDADE SIGAA) -->
-          <div class="roteiro-card" id="card-roteiro-3" data-card-id="card-roteiro-3">
-            <div class="roteiro-card-media">
-              <img src="figures/roteiro3_calculadora.jpg" alt="Preview Roteiro 03 - Calculadora de Pedidos &amp; Carrinho" class="roteiro-card-img" loading="lazy">
-              <div class="destaque-ribbon-badge"><i class="bi bi-pin-angle-fill me-1"></i> Foco Atual da Turma</div>
-            </div>
-
-            <div class="roteiro-top-meta">
-              <div class="d-flex align-items-center gap-2 flex-wrap">
-                <span class="roteiro-id-badge" style="background: rgba(16, 185, 129, 0.12); color: var(--accent-emerald); border: 1px solid rgba(16, 185, 129, 0.25);">
-                  <i class="bi bi-calculator-fill"></i> Roteiro #03
-                </span>
-                <span class="status-badge status-current" style="font-size: 0.8125rem;">
-                  <i class="bi bi-clock-history"></i> Ativa no SIGAA (14 envios)
-                </span>
-              </div>
-              <button type="button" class="btn-destaque-card" onclick="alternarDestaqueCard('card-roteiro-3')" title="Marcar este card como foco principal da turma">
-                <i class="bi bi-star"></i> <span class="destaque-btn-label">Destacar</span>
-              </button>
-            </div>
-
-            <h3 class="roteiro-title">Calculadora de Pedidos &amp; Carrinho</h3>
-            <p class="roteiro-card-desc">
-              Processamento aritmético em tempo real, formatação de moeda brasileira (R$) e controle do estado de compras com armazenamento seguro de rascunhos.
-            </p>
-
-            <button type="button" class="btn-toggle-roteiro-detalhes" onclick="alternarDetalhesCardRoteiro('card-roteiro-3')" aria-label="Expandir ou recolher recursos e ações do Roteiro 3">
-              <span class="txt-toggle">Recursos e Ações</span> <i class="bi bi-chevron-down toggle-icon ms-1"></i>
-            </button>
-
-            <div class="roteiro-card-detalhes">
-              <div class="card-quick-meta">
-                <span class="quick-meta-pill green"><i class="bi bi-123"></i> Tempo Real</span>
-                <span class="quick-meta-pill green"><i class="bi bi-currency-dollar"></i> Moeda BRL (R$)</span>
-                <span class="quick-meta-pill green"><i class="bi bi-cart3"></i> Carrinho Persistido</span>
-              </div>
-
-              <div class="roteiro-focus-box">
-                <i class="bi bi-pin-angle-fill text-success"></i>
-                <span><strong>Atividade 1 (SIGAA):</strong> Calculadora de lanches com adicionais e apresentação presencial na próxima aula.</span>
-              </div>
-
-              <div class="roteiro-card-actions">
-                <a href="roteiro-3/main.pdf" target="_blank" class="btn-action btn-primary-action">
-                  <i class="bi bi-file-earmark-pdf"></i> Guia em PDF
-                </a>
-                <a href="roteiro-3/exercicio-roteiro3/index.html" target="_blank" class="btn-action btn-outline-action">
-                  <i class="bi bi-play-circle-fill"></i> Executar App Demo
-                </a>
-              </div>
-            </div>
-          </div>
-
-          <!-- CARD ROTEIRO 4 (MÓDULO ATUAL) -->
-          <div class="roteiro-card" id="card-roteiro-4" data-card-id="card-roteiro-4">
-            <div class="roteiro-card-media">
-              <img src="figures/roteiro4_vitrine.jpg" alt="Preview Roteiro 04 - Vitrine Comunitária &amp; Módulos ES6" class="roteiro-card-img" loading="lazy">
-              <div class="destaque-ribbon-badge"><i class="bi bi-pin-angle-fill me-1"></i> Foco Atual da Turma</div>
-            </div>
-
-            <div class="roteiro-top-meta">
-              <div class="d-flex align-items-center gap-2 flex-wrap">
-                <span class="roteiro-id-badge" style="background: rgba(124, 58, 237, 0.12); color: var(--accent-purple); border: 1px solid rgba(124, 58, 237, 0.25);">
-                  <i class="bi bi-shop"></i> Roteiro #04
-                </span>
-                <span class="status-badge" style="background: rgba(124, 58, 237, 0.12); color: var(--accent-purple); border: 1px solid rgba(124, 58, 237, 0.3);">
-                  <i class="bi bi-stars"></i> Módulo 2 (Em Aula)
-                </span>
-              </div>
-              <button type="button" class="btn-destaque-card" onclick="alternarDestaqueCard('card-roteiro-4')" title="Marcar este card como foco principal da turma">
-                <i class="bi bi-star"></i> <span class="destaque-btn-label">Destacar</span>
-              </button>
-            </div>
-
-            <h3 class="roteiro-title">Vitrine Comunitária &amp; Módulos ES6</h3>
-            <p class="roteiro-card-desc">
-              Arquitetura modular em camadas separadas (<code>services</code>, <code>views</code>, <code>utils</code>), componentes modais Bootstrap 5 e fluxo CRUD com feedback por toast.
-            </p>
-
-            <button type="button" class="btn-toggle-roteiro-detalhes" onclick="alternarDetalhesCardRoteiro('card-roteiro-4')" aria-label="Expandir ou recolher recursos e ações do Roteiro 4">
-              <span class="txt-toggle">Recursos e Ações</span> <i class="bi bi-chevron-down toggle-icon ms-1"></i>
-            </button>
-
-            <div class="roteiro-card-detalhes">
-              <div class="card-quick-meta">
-                <span class="quick-meta-pill purple"><i class="bi bi-boxes"></i> ES6 Modules</span>
-                <span class="quick-meta-pill purple"><i class="bi bi-layers"></i> Camadas MVC</span>
-                <span class="quick-meta-pill purple"><i class="bi bi-window"></i> Modais &amp; Toasts</span>
-              </div>
-
-              <div class="roteiro-focus-box">
-                <i class="bi bi-box-seam text-purple" style="color: var(--accent-purple);"></i>
-                <span><strong>Foco Prático:</strong> Catálogo de serviços comunitários com filtros de categorias e cadastro interativo via modal.</span>
-              </div>
-
-              <div class="roteiro-card-actions">
-                <a href="roteiro-4/main.pdf" target="_blank" class="btn-action btn-primary-action" style="background: var(--accent-purple); border-color: var(--accent-purple);">
-                  <i class="bi bi-file-earmark-pdf"></i> Guia em PDF
-                </a>
-                <a href="roteiro-4/exercicio-roteiro4/index.html" target="_blank" class="btn-action btn-outline-action">
-                  <i class="bi bi-shop"></i> Executar Vitrine Demo
+                <a href="https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/tree/main/roteiro-6/parte-2" target="_blank" rel="noopener" class="btn-action btn-outline-action">
+                  <i class="bi bi-github"></i> Código Parte 2 no GitHub
                 </a>
               </div>
             </div>
@@ -3784,63 +3635,212 @@
             </div>
           </div>
 
-          <!-- CARD ROTEIRO 6 -->
-          <div class="roteiro-card" id="card-roteiro-6" data-card-id="card-roteiro-6">
+          <!-- CARD ROTEIRO 4 (MÓDULO ATUAL) -->
+          <div class="roteiro-card" id="card-roteiro-4" data-card-id="card-roteiro-4">
             <div class="roteiro-card-media">
-              <img src="roteiro-6/preview.svg" alt="Navegador, Flask e MariaDB: CRUD em duas partes"
-                class="roteiro-card-img" loading="lazy">
+              <img src="figures/roteiro4_vitrine.jpg" alt="Preview Roteiro 04 - Vitrine Comunitária &amp; Módulos ES6" class="roteiro-card-img" loading="lazy">
               <div class="destaque-ribbon-badge"><i class="bi bi-pin-angle-fill me-1"></i> Foco Atual da Turma</div>
             </div>
+
             <div class="roteiro-top-meta">
               <div class="d-flex align-items-center gap-2 flex-wrap">
-                <span class="roteiro-id-badge"><i class="bi bi-database-fill"></i> Roteiro #06</span>
-                <span class="status-badge"><i class="bi bi-server"></i> Banco de dados na prática</span>
+                <span class="roteiro-id-badge" style="background: rgba(124, 58, 237, 0.12); color: var(--accent-purple); border: 1px solid rgba(124, 58, 237, 0.25);">
+                  <i class="bi bi-shop"></i> Roteiro #04
+                </span>
+                <span class="status-badge" style="background: rgba(124, 58, 237, 0.12); color: var(--accent-purple); border: 1px solid rgba(124, 58, 237, 0.3);">
+                  <i class="bi bi-stars"></i> Módulo 2 (Em Aula)
+                </span>
               </div>
-              <button type="button" class="btn-destaque-card" onclick="alternarDestaqueCard('card-roteiro-6')"
-                title="Marcar este card como foco principal da turma">
+              <button type="button" class="btn-destaque-card" onclick="alternarDestaqueCard('card-roteiro-4')" title="Marcar este card como foco principal da turma">
                 <i class="bi bi-star"></i> <span class="destaque-btn-label">Destacar</span>
               </button>
             </div>
-            <h3 class="roteiro-title">CRUD com MariaDB &amp; Vitrine Comunitária</h3>
+
+            <h3 class="roteiro-title">Vitrine Comunitária &amp; Módulos ES6</h3>
             <p class="roteiro-card-desc">
-              Primeiro, um cadastro simples de categorias com CRUD completo. Depois, a adaptação
-              da Vitrine de SQLite para MariaDB, usando o servidor disponível no XAMPP do laboratório.
+              Arquitetura modular em camadas separadas (<code>services</code>, <code>views</code>, <code>utils</code>), componentes modais Bootstrap 5 e fluxo CRUD com feedback por toast.
             </p>
-            <button type="button" class="btn-toggle-roteiro-detalhes"
-              onclick="alternarDetalhesCardRoteiro('card-roteiro-6')"
-              aria-label="Expandir ou recolher recursos e ações do Roteiro 6">
-              <span class="txt-toggle">Recursos e Ações</span>
-              <i class="bi bi-chevron-down toggle-icon ms-1"></i>
+
+            <button type="button" class="btn-toggle-roteiro-detalhes" onclick="alternarDetalhesCardRoteiro('card-roteiro-4')" aria-label="Expandir ou recolher recursos e ações do Roteiro 4">
+              <span class="txt-toggle">Recursos e Ações</span> <i class="bi bi-chevron-down toggle-icon ms-1"></i>
             </button>
+
             <div class="roteiro-card-detalhes">
               <div class="card-quick-meta">
-                <span class="quick-meta-pill indigo"><i class="bi bi-arrow-repeat"></i> CRUD completo</span>
-                <span class="quick-meta-pill indigo"><i class="bi bi-database-fill"></i> MariaDB / XAMPP</span>
-                <span class="quick-meta-pill indigo"><i class="bi bi-layers"></i> Flask + Fetch</span>
+                <span class="quick-meta-pill purple"><i class="bi bi-boxes"></i> ES6 Modules</span>
+                <span class="quick-meta-pill purple"><i class="bi bi-layers"></i> Camadas MVC</span>
+                <span class="quick-meta-pill purple"><i class="bi bi-window"></i> Modais &amp; Toasts</span>
               </div>
+
               <div class="roteiro-focus-box">
-                <i class="bi bi-database-check text-success"></i>
-                <span><strong>Foco Prático:</strong> Comprovar cada gravação no phpMyAdmin,
-                  entender as transações e adaptar a infraestrutura que a turma já conhece.</span>
+                <i class="bi bi-box-seam text-purple" style="color: var(--accent-purple);"></i>
+                <span><strong>Foco Prático:</strong> Catálogo de serviços comunitários com filtros de categorias e cadastro interativo via modal.</span>
               </div>
+
               <div class="roteiro-card-actions">
-                <a href="roteiro-6/main.pdf" target="_blank" rel="noopener"
-                  class="btn-action btn-primary-action">
-                  <i class="bi bi-file-earmark-pdf"></i> Parte 1: CRUD Introdutório
+                <a href="roteiro-4/main.pdf" target="_blank" class="btn-action btn-primary-action" style="background: var(--accent-purple); border-color: var(--accent-purple);">
+                  <i class="bi bi-file-earmark-pdf"></i> Guia em PDF
                 </a>
-                <a href="roteiro-6/tarefa-guiada.pdf" target="_blank" rel="noopener"
-                  class="btn-action btn-primary-action">
-                  <i class="bi bi-file-earmark-check"></i> Parte 2: Vitrine no MariaDB
+                <a href="roteiro-4/exercicio-roteiro4/index.html" target="_blank" class="btn-action btn-outline-action">
+                  <i class="bi bi-shop"></i> Executar Vitrine Demo
                 </a>
-                <a href="roteiro-6/index.html" target="_blank" rel="noopener"
-                  class="btn-action btn-outline-action">
-                  <i class="bi bi-pc-display"></i> Guia do Laboratório &amp; Projetos
+              </div>
+            </div>
+          </div>
+
+          <!-- CARD ROTEIRO 3 (ATIVIDADE SIGAA) -->
+          <div class="roteiro-card" id="card-roteiro-3" data-card-id="card-roteiro-3">
+            <div class="roteiro-card-media">
+              <img src="figures/roteiro3_calculadora.jpg" alt="Preview Roteiro 03 - Calculadora de Pedidos &amp; Carrinho" class="roteiro-card-img" loading="lazy">
+              <div class="destaque-ribbon-badge"><i class="bi bi-pin-angle-fill me-1"></i> Foco Atual da Turma</div>
+            </div>
+
+            <div class="roteiro-top-meta">
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="roteiro-id-badge" style="background: rgba(16, 185, 129, 0.12); color: var(--accent-emerald); border: 1px solid rgba(16, 185, 129, 0.25);">
+                  <i class="bi bi-calculator-fill"></i> Roteiro #03
+                </span>
+                <span class="status-badge status-current" style="font-size: 0.8125rem;">
+                  <i class="bi bi-clock-history"></i> Ativa no SIGAA (14 envios)
+                </span>
+              </div>
+              <button type="button" class="btn-destaque-card" onclick="alternarDestaqueCard('card-roteiro-3')" title="Marcar este card como foco principal da turma">
+                <i class="bi bi-star"></i> <span class="destaque-btn-label">Destacar</span>
+              </button>
+            </div>
+
+            <h3 class="roteiro-title">Calculadora de Pedidos &amp; Carrinho</h3>
+            <p class="roteiro-card-desc">
+              Processamento aritmético em tempo real, formatação de moeda brasileira (R$) e controle do estado de compras com armazenamento seguro de rascunhos.
+            </p>
+
+            <button type="button" class="btn-toggle-roteiro-detalhes" onclick="alternarDetalhesCardRoteiro('card-roteiro-3')" aria-label="Expandir ou recolher recursos e ações do Roteiro 3">
+              <span class="txt-toggle">Recursos e Ações</span> <i class="bi bi-chevron-down toggle-icon ms-1"></i>
+            </button>
+
+            <div class="roteiro-card-detalhes">
+              <div class="card-quick-meta">
+                <span class="quick-meta-pill green"><i class="bi bi-123"></i> Tempo Real</span>
+                <span class="quick-meta-pill green"><i class="bi bi-currency-dollar"></i> Moeda BRL (R$)</span>
+                <span class="quick-meta-pill green"><i class="bi bi-cart3"></i> Carrinho Persistido</span>
+              </div>
+
+              <div class="roteiro-focus-box">
+                <i class="bi bi-pin-angle-fill text-success"></i>
+                <span><strong>Atividade 1 (SIGAA):</strong> Calculadora de lanches com adicionais e apresentação presencial na próxima aula.</span>
+              </div>
+
+              <div class="roteiro-card-actions">
+                <a href="roteiro-3/main.pdf" target="_blank" class="btn-action btn-primary-action">
+                  <i class="bi bi-file-earmark-pdf"></i> Guia em PDF
                 </a>
-                <a href="roteiro-6/parte-1.zip" download class="btn-action btn-outline-action">
-                  <i class="bi bi-download"></i> Código Parte 1
+                <a href="roteiro-3/exercicio-roteiro3/index.html" target="_blank" class="btn-action btn-outline-action">
+                  <i class="bi bi-play-circle-fill"></i> Executar App Demo
                 </a>
-                <a href="roteiro-6/parte-2.zip" download class="btn-action btn-outline-action">
-                  <i class="bi bi-download"></i> Código Parte 2
+              </div>
+            </div>
+          </div>
+
+          <!-- CARD ROTEIRO 2 -->
+          <div class="roteiro-card" id="card-roteiro-2" data-card-id="card-roteiro-2">
+            <div class="roteiro-card-media">
+              <img src="figures/roteiro2_jquery.jpg" alt="Preview Roteiro 02 - jQuery, DOM &amp; LocalStorage" class="roteiro-card-img" loading="lazy">
+              <div class="destaque-ribbon-badge"><i class="bi bi-pin-angle-fill me-1"></i> Foco Atual da Turma</div>
+            </div>
+
+            <div class="roteiro-top-meta">
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="roteiro-id-badge" style="background: rgba(245, 158, 11, 0.12); color: var(--accent-amber); border: 1px solid rgba(245, 158, 11, 0.25);">
+                  <i class="bi bi-code-slash"></i> Roteiro #02
+                </span>
+                <span class="status-badge status-done"><i class="bi bi-check-circle-fill"></i> Concluído em Aula</span>
+              </div>
+              <button type="button" class="btn-destaque-card" onclick="alternarDestaqueCard('card-roteiro-2')" title="Marcar este card como foco principal da turma">
+                <i class="bi bi-star"></i> <span class="destaque-btn-label">Destacar</span>
+              </button>
+            </div>
+
+            <h3 class="roteiro-title">jQuery, DOM &amp; LocalStorage</h3>
+            <p class="roteiro-card-desc">
+              Interatividade dinâmica no navegador, manipulação direta de elementos do DOM, escuta de eventos e persistência duradoura com Web Storage API.
+            </p>
+
+            <button type="button" class="btn-toggle-roteiro-detalhes" onclick="alternarDetalhesCardRoteiro('card-roteiro-2')" aria-label="Expandir ou recolher recursos e ações do Roteiro 2">
+              <span class="txt-toggle">Recursos e Ações</span> <i class="bi bi-chevron-down toggle-icon ms-1"></i>
+            </button>
+
+            <div class="roteiro-card-detalhes">
+              <div class="card-quick-meta">
+                <span class="quick-meta-pill amber"><i class="bi bi-cursor-fill"></i> Seletores $( )</span>
+                <span class="quick-meta-pill amber"><i class="bi bi-lightning-fill"></i> Eventos .on()</span>
+                <span class="quick-meta-pill amber"><i class="bi bi-database-fill"></i> localStorage (JSON)</span>
+              </div>
+
+              <div class="roteiro-focus-box">
+                <i class="bi bi-box-seam text-warning"></i>
+                <span><strong>Foco Prático:</strong> Sistema de cadastro de clientes com renderização reativa e persistência offline.</span>
+              </div>
+
+              <div class="roteiro-card-actions">
+                <a href="roteiro-2/main.pdf" target="_blank" class="btn-action btn-primary-action">
+                  <i class="bi bi-file-earmark-pdf"></i> Guia em PDF
+                </a>
+                <a href="retomada-de-atividades-pi2/exercicio-retomada/index.html" target="_blank" class="btn-action btn-outline-action">
+                  <i class="bi bi-window-stack"></i> Demo Cadastro
+                </a>
+                <a href="retomada-de-atividades-pi2/parte-2-jquery/index.html" target="_blank" class="btn-action btn-outline-action">
+                  <i class="bi bi-easel"></i> Slides (Parte 2)
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- CARD ROTEIRO 1 -->
+          <div class="roteiro-card" id="card-roteiro-1" data-card-id="card-roteiro-1">
+            <div class="roteiro-card-media">
+              <img src="figures/roteiro1_bootstrap.jpg" alt="Preview Roteiro 01 - Bootstrap 5 &amp; Layout Responsivo" class="roteiro-card-img" loading="lazy">
+              <div class="destaque-ribbon-badge"><i class="bi bi-pin-angle-fill me-1"></i> Foco Atual da Turma</div>
+            </div>
+
+            <div class="roteiro-top-meta">
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="roteiro-id-badge" style="background: rgba(2, 132, 199, 0.12); color: var(--accent-blue); border: 1px solid rgba(2, 132, 199, 0.25);">
+                  <i class="bi bi-bootstrap-fill"></i> Roteiro #01
+                </span>
+                <span class="status-badge status-done"><i class="bi bi-check-circle-fill"></i> Concluído em Aula</span>
+              </div>
+              <button type="button" class="btn-destaque-card" onclick="alternarDestaqueCard('card-roteiro-1')" title="Marcar este card como foco principal da turma">
+                <i class="bi bi-star"></i> <span class="destaque-btn-label">Destacar</span>
+              </button>
+            </div>
+
+            <h3 class="roteiro-title">Bootstrap 5 &amp; Layout Responsivo</h3>
+            <p class="roteiro-card-desc">
+              Fundamentos de design mobile-first e sistema de grid de 12 colunas para criação de interfaces fluidas, cards modulares e formulários estruturados.
+            </p>
+
+            <button type="button" class="btn-toggle-roteiro-detalhes" onclick="alternarDetalhesCardRoteiro('card-roteiro-1')" aria-label="Expandir ou recolher recursos e ações do Roteiro 1">
+              <span class="txt-toggle">Recursos e Ações</span> <i class="bi bi-chevron-down toggle-icon ms-1"></i>
+            </button>
+
+            <div class="roteiro-card-detalhes">
+              <div class="card-quick-meta">
+                <span class="quick-meta-pill blue"><i class="bi bi-grid-3x3"></i> Grid 12 Col</span>
+                <span class="quick-meta-pill blue"><i class="bi bi-phone"></i> Mobile-First</span>
+                <span class="quick-meta-pill blue"><i class="bi bi-ui-radios"></i> Formulários</span>
+              </div>
+
+              <div class="roteiro-focus-box">
+                <i class="bi bi-box-seam text-primary"></i>
+                <span><strong>Foco Prático:</strong> Prototipagem de layout estático moderno com classes utilitárias e formulários adaptáveis.</span>
+              </div>
+
+              <div class="roteiro-card-actions">
+                <a href="roteiro-1/main.pdf" target="_blank" class="btn-action btn-primary-action">
+                  <i class="bi bi-file-earmark-pdf"></i> Guia em PDF
+                </a>
+                <a href="retomada-de-atividades-pi2/parte-1-bootstrap/index.html" target="_blank" class="btn-action btn-outline-action">
+                  <i class="bi bi-easel"></i> Slides (Parte 1)
                 </a>
               </div>
             </div>
@@ -6485,12 +6485,12 @@ Para consolidar os conteúdos de interface responsiva (Bootstrap 5), manipulaç�
               <div class="bb-col-group">
                 <h5>GUIAS DE LABORATÓRIO (PASSO A PASSO)</h5>
                 <ul class="bb-sublink-list">
-                  <li><a href="javascript:void(0)" onclick="navegarViaMenuBB('tab-roteiros', 'card-roteiro-1')" class="bb-sublink"><span class="bb-bullet">›</span> Roteiro #01 — Bootstrap 5 &amp; Layout Responsivo</a></li>
-                  <li><a href="javascript:void(0)" onclick="navegarViaMenuBB('tab-roteiros', 'card-roteiro-2')" class="bb-sublink"><span class="bb-bullet">›</span> Roteiro #02 — jQuery, DOM &amp; LocalStorage</a></li>
-                  <li><a href="javascript:void(0)" onclick="navegarViaMenuBB('tab-roteiros', 'card-roteiro-3')" class="bb-sublink"><span class="bb-bullet">›</span> Roteiro #03 — POO &amp; Calculadora de Pedidos</a></li>
-                  <li><a href="javascript:void(0)" onclick="navegarViaMenuBB('tab-roteiros', 'card-roteiro-4')" class="bb-sublink"><span class="bb-bullet">›</span> Roteiro #04 — Vitrine Comunitária &amp; Catálogo</a></li>
-                  <li><a href="javascript:void(0)" onclick="navegarViaMenuBB('tab-roteiros', 'card-roteiro-5')" class="bb-sublink"><span class="bb-bullet">›</span> Roteiro #05 — Fetch API, JSON &amp; Backend Flask</a></li>
                   <li><a href="javascript:void(0)" onclick="navegarViaMenuBB('tab-roteiros', 'card-roteiro-6')" class="bb-sublink"><span class="bb-bullet">›</span> Roteiro #06 — CRUD &amp; MariaDB no XAMPP</a></li>
+                  <li><a href="javascript:void(0)" onclick="navegarViaMenuBB('tab-roteiros', 'card-roteiro-5')" class="bb-sublink"><span class="bb-bullet">›</span> Roteiro #05 — Fetch API, JSON &amp; Backend Flask</a></li>
+                  <li><a href="javascript:void(0)" onclick="navegarViaMenuBB('tab-roteiros', 'card-roteiro-4')" class="bb-sublink"><span class="bb-bullet">›</span> Roteiro #04 — Vitrine Comunitária &amp; Catálogo</a></li>
+                  <li><a href="javascript:void(0)" onclick="navegarViaMenuBB('tab-roteiros', 'card-roteiro-3')" class="bb-sublink"><span class="bb-bullet">›</span> Roteiro #03 — POO &amp; Calculadora de Pedidos</a></li>
+                  <li><a href="javascript:void(0)" onclick="navegarViaMenuBB('tab-roteiros', 'card-roteiro-2')" class="bb-sublink"><span class="bb-bullet">›</span> Roteiro #02 — jQuery, DOM &amp; LocalStorage</a></li>
+                  <li><a href="javascript:void(0)" onclick="navegarViaMenuBB('tab-roteiros', 'card-roteiro-1')" class="bb-sublink"><span class="bb-bullet">›</span> Roteiro #01 — Bootstrap 5 &amp; Layout Responsivo</a></li>
                 </ul>
               </div>
               <div class="bb-col-group">

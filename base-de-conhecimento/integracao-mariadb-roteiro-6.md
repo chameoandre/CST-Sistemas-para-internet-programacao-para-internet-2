@@ -47,8 +47,12 @@ entre integrantes da dupla.
 - `roteiro-6/tarefa-guiada.tex` e `tarefa-guiada-content.tex`: Parte 2.
 - PDFs incluem diretamente os arquivos executáveis com `tcbinputlisting`.
 - Recompilar ambos com Tectonic após mudanças nos fontes incluídos.
-- `python3 roteiro-6/gerar-pacotes.py` recria os dois ZIPs, sem `.env`, banco ou venv.
-- Dashboard integra card, seletor de destaque, menu, visão geral e central de links.
+- Código distribuído por pastas e arquivos no GitHub; usar Download raw file para cada arquivo.
+- PDFs incluem acesso à pasta da parte, SQL e links individuais junto aos blocos de código.
+- Dashboard apresenta roteiros de 06 a 01; SNCT fica após os roteiros numerados.
+- Roteiro 06 é o destaque inicial da revisão v2; preferências da revisão v1 são substituídas
+  por esse novo foco, e escolhas feitas na revisão v2 continuam persistidas.
+- Card, seletor, menu e visão geral seguem a mesma ordem de apresentação.
 - GitHub Pages distribui materiais; a execução de Flask/MariaDB ocorre localmente.
 
 Referências oficiais: [XAMPP](https://www.apachefriends.org/faq_windows),
