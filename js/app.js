@@ -14,6 +14,10 @@ import * as NavigationView from "./views/navigationView.js";
 import * as SnctView from "./views/snctView.js";
 import * as RubricasView from "./views/rubricasView.js";
 import * as DemandasView from "./views/demandasView.js";
+import { inicializarCronograma, receberAtualizacaoCronograma, atualizarControlesCronograma }
+  from "./views/cronogramaView.js";
+import { ehRegistroCronograma } from "./services/cronogramaService.js";
+
 
 // Exportação no namespace window.ProgWeb2
 window.ProgWeb2 = {
@@ -879,6 +883,7 @@ window.ProgWeb2 = {
         demandasApp = JSON.parse(JSON.stringify(DEMANDAS_INICIAIS));
       }
 
+      demandasApp = demandasApp.filter(registro => !ehRegistroCronograma(registro));
       try {
         const aSalvas = localStorage.getItem(STORAGE_KEY_AVALIACOES);
         avaliacoesApp = aSalvas ? JSON.parse(aSalvas) : [];
@@ -997,6 +1002,7 @@ window.ProgWeb2 = {
     }
 
     function atualizarUIModoDocente(ativo) {
+      atualizarControlesCronograma();
       const textEl = document.getElementById('modoDocenteText');
       const btnEl = document.getElementById('btnModoDocente');
       const btnAbaEl = document.getElementById('btnDesbloquearDocenteAba');
@@ -1126,7 +1132,7 @@ window.ProgWeb2 = {
 
     const MODULOS_SISTEMA = [
       { id: 'tab-roteiros', nome: '1. Roteiros Práticos', icone: 'bi bi-code-square', cor: 'text-success', grupo: 'Laboratório & Aulas', descricao: 'Caderno de roteiros práticos, guias em PDF e tarefas guiadas', padrao: true, fixo: true },
-      { id: 'tab-cronograma', nome: '2. Cronograma Semestral', icone: 'bi bi-calendar-range-fill', cor: 'text-info', grupo: 'Laboratório & Aulas', descricao: 'Planejamento das 20 aulas semanais e marcos da disciplina', padrao: true, fixo: false },
+      { id: 'tab-cronograma', nome: '2. Cronograma Semestral', icone: 'bi bi-calendar-range-fill', cor: 'text-info', grupo: 'Laboratório & Aulas', descricao: 'Percurso realizado, ponto atual compartilhado e fechamento da UC', padrao: true, fixo: false },
       { id: 'tab-extensao', nome: '3. Extensão SNCT (40h)', icone: 'bi bi-megaphone-fill', cor: 'text-purple', grupo: 'Extensão & Entregas', descricao: 'Curricularização, 8 frentes de produção e oficinas de 120 min', padrao: true, fixo: false },
       { id: 'tab-mural', nome: '4. Mural de Recados', icone: 'bi bi-chat-quote-fill', cor: 'text-warning', grupo: 'Comunicação & Equipes', descricao: 'Mural de comunicados oficiais e recados colaborativos das frentes', padrao: true, fixo: false },
       { id: 'tab-demandas', nome: '5. Demandas & Checkpoints', icone: 'fa-solid fa-list-check', cor: 'text-primary', grupo: 'Extensão & Entregas', descricao: 'Gestão ágil de sprints, entregas de laboratório e checkpoints', padrao: true, fixo: false },
@@ -7093,6 +7099,10 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
         const data = await resp.json();
         if (!data || !data.ok) return;
 
+        if (Array.isArray(data.demandas)) {
+          receberAtualizacaoCronograma(data.demandas);
+          data.demandas = data.demandas.filter(registro => !ehRegistroCronograma(registro));
+        }
         let mudou = false;
 
         // 1. Sincroniza opções de oficinas
@@ -8152,6 +8162,12 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
       renderizarQuadroDemandasSNCT();
       renderizarCardHeroRoteirosSNCT();
       initDestaqueCards();
+      inicializarCronograma({
+        podeEditar: () => document.body.classList.contains('modo-docente-ativo') && ehModoDocenteAutorizado(),
+        enviar: chamarApiAppsScript,
+        destacarRoteiro: cardId => aplicarDestaqueCard(cardId, false),
+        toast: showToast
+      });
       initGoogleAuth();
       renderizarCardMinhaFrenteEstudante();
       sincronizarComBackendAppsScript(false);

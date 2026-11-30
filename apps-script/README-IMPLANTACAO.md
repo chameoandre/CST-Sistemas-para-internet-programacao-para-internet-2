@@ -77,3 +77,16 @@ Com esta integração, o dashboard ganha:
 - **Identificação com Google Sign-In**: O dashboard utiliza o Google Identity Services da turma. O ID do token JWT é validado e extrai o e-mail verificado do estudante.
 - **Voto Único por Estudante**: O backend registra a matrícula e e-mail na aba `Votos_SNCT`. Se o mesmo estudante tentar votar novamente, o voto anterior é atualizado com a nova escolha, garantindo 1 voto válido por estudante.
 - **Painel Docente**: Apenas e-mails listados em `CONFIG.DOCENTES` têm permissão para resetar a votação ou disparar e-mails em massa para a turma.
+
+## Cronograma e ponto atual da UC
+
+O dashboard reutiliza a ação `criarDemanda` e a aba `Demandas` para guardar a
+configuração do cronograma no registro reservado `CFG-CRONOGRAMA-UC`.
+O campo `descricao` contém o JSON da etapa atual, etapas concluídas e orientação
+pública. Esse registro fica separado das atividades na interface.
+
+Não é necessário criar outra planilha ou reimplantar o Apps Script para essa
+funcionalidade quando a versão existente já oferece criação e leitura de demandas.
+As publicações do cronograma não disparam e-mails. O dashboard confirma o
+salvamento lendo de volta a versão registrada. Veja as orientações de uso e o
+formato em [cronograma-compartilhado.md](../base-de-conhecimento/cronograma-compartilhado.md).
