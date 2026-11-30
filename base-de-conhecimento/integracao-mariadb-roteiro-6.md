@@ -17,6 +17,9 @@ laboratório e conectando a teoria de banco às operações observáveis pela in
 
 - Flask continua sendo a API. Apache atende o phpMyAdmin; XAMPP inicia MariaDB.
 - PyMySQL é o conector em Python, sem compilação de extensão nativa no laboratório.
+- Para acompanhar os conteúdos já ministrados, usar o Python instalado no computador,
+  com comandos diretos de instalação e execução, sem uma etapa de ambiente virtual.
+  Em laboratório com instalação bloqueada, o docente prepara as dependências.
 - Configuração em `.env` somente no backend; distribuir apenas `.env.example`
   com senha de exemplo claramente identificada como didática e local.
 - Administrador cria esquema/contas; aplicação tem somente permissões de CRUD.

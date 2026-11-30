@@ -156,20 +156,19 @@ parte-1/
         |-- utils/formatters.js
 \end{arvore}
 
-\passo{2.2}{Instalar as dependências em ambiente isolado}
-Use Python 3.9 ou superior. No terminal, a partir da raiz da UC:
+\passo{2.2}{Instalar as bibliotecas necessárias}
+Use o Python 3.9 ou superior já instalado no computador. No terminal, a partir
+da raiz da UC, instale as bibliotecas listadas em \texttt{requirements.txt}:
 \begin{saida}[Windows — PowerShell]
 cd roteiro-6/parte-1/backend
-python -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
+python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 \end{saida}
-Se o Windows não reconhecer \texttt{python}, use \texttt{py -3} na criação do ambiente.
-Chamamos o Python do ambiente diretamente, sem depender de ativação do PowerShell.
+Se o Windows não reconhecer \texttt{python}, substitua esse comando por
+\texttt{py -3} em todos os comandos Python deste roteiro.
 \begin{saida}[Linux ou macOS — alternativa ao bloco Windows]
 cd roteiro-6/parte-1/backend
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
+python3 -m pip install -r requirements.txt
 cp .env.example .env
 \end{saida}
 \manterJunto{4}
@@ -180,6 +179,13 @@ title={\pontosJanela\detokenize{backend/requirements.txt}},listing options={styl
 Flask fornece as rotas HTTP; Flask-CORS autoriza o frontend local de outra porta;
 PyMySQL é o conector Python para MariaDB; python-dotenv carrega o arquivo local
 \texttt{.env}. Mesmo com ``MySQL'' no nome, o conector atende MariaDB.
+
+\begin{dica}{Bibliotecas no laboratório}
+Com as bibliotecas já instaladas pelo professor, execute apenas a cópia de
+\texttt{.env.example} para \texttt{.env} e siga para a configuração do banco.
+Se a instalação estiver bloqueada, peça ao professor
+para preparar as dependências no Python utilizado pela turma.
+\end{dica}
 
 \passo{2.3}{Configurar a conexão}
 Edite o arquivo \texttt{.env} criado no passo anterior. Host, porta, banco,
@@ -221,10 +227,10 @@ O DELETE verifica quantas linhas realmente foram removidas.
 \passo{2.5}{Iniciar e testar a API antes de criar a tela}
 No terminal do backend, execute apenas o comando do seu sistema:
 \begin{saida}[Windows]
-.venv\Scripts\python.exe app.py
+python app.py
 \end{saida}
 \begin{saida}[Linux ou macOS]
-.venv/bin/python app.py
+python3 app.py
 \end{saida}
 Mantenha esse terminal aberto. Abra \url{http://127.0.0.1:5000/api/status} e
 \url{http://127.0.0.1:5000/api/categorias}. O status testa uma consulta real ao banco;

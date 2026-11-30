@@ -19,24 +19,23 @@ A conta de aplicação tem somente SELECT/INSERT/UPDATE/DELETE.
 3. A senha nos exemplos é **didática, de uso local**. Combine a senha com o professor,
    ajuste o SQL antes de criar as contas e o `.env` de cada parte. Não use root na API.
    `CREATE USER IF NOT EXISTS` não muda senha de conta existente.
-4. Abra o backend da parte desejada e crie um ambiente virtual.
+4. Abra o backend da parte desejada e use o Python já instalado no computador.
 
 ### Windows (PowerShell, a partir da raiz da UC)
 
 ```powershell
 cd roteiro-6/parte-1/backend
-python -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
+python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
 Edite `.env` com a configuração do banco e inicie:
 
 ```powershell
-.venv\Scripts\python.exe app.py
+python app.py
 ```
 
-Se `python` não existir, use `py -3` para criar o ambiente.
+Se `python` não existir no Windows, substitua-o por `py -3` em todos os comandos Python.
 Em outro terminal, na raiz da UC:
 
 ```powershell
@@ -48,12 +47,11 @@ python -m http.server 5500 --bind 127.0.0.1
 
 ```sh
 cd roteiro-6/parte-1/backend
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
+python3 -m pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Edite `.env`; inicie `.venv/bin/python app.py`. Em outro terminal, na raiz da UC:
+Edite `.env`; inicie `python3 app.py`. Em outro terminal, na raiz da UC:
 
 ```sh
 cd roteiro-6/parte-1/frontend
@@ -76,7 +74,8 @@ Os PDFs detalham os checkpoints, a entrega e a migração opcional.
 
 Com APIs paradas, faça uma cópia do SQLite do Roteiro 05 como `vitrine-origem.db`
 no backend da Parte 2. Prepare uma tabela `servicos` vazia no MariaDB.
-Execute pelo Python do ambiente: `python migrar_sqlite.py vitrine-origem.db`.
+No Windows, execute `python migrar_sqlite.py vitrine-origem.db`.
+No Linux/macOS, execute `python3 migrar_sqlite.py vitrine-origem.db`.
 O script lê a origem sem modificá-la, preserva IDs, confirma o lote inteiro ou o
 reverte e recusa destino ocupado. Não importa dados do LocalStorage.
 
@@ -92,7 +91,7 @@ O Roteiro 05 foi preservado para comparação. A nova Vitrine mantém o contrato
 com apresentação simplificada e erros explícitos em lugar de fallback automático.
 Categorias e serviços ainda não têm relacionamento: isso é desafio complementar.
 
-Os arquivos `.env` e ambientes virtuais são ignorados pelo Git. `.env.example`
+O arquivo `.env` é ignorado pelo Git. `.env.example`
 contém somente configuração didática. Nunca publique credenciais reais.
 
 Compile, dentro de `roteiro-6/`, com `tectonic main.tex` e

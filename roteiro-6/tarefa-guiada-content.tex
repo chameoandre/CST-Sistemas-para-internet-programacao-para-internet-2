@@ -119,17 +119,15 @@ a implementação de referência simplifica a apresentação para destacar a per
 \section{Adaptar a aplicação por camadas}\label{sec:codigo}
 \passo{2.1}{Instalar e configurar o novo backend}
 Pare a API da Parte 1 com Ctrl+C antes de iniciar outra na porta 5000.
-Em um novo terminal na raiz da UC:
+Use o Python já instalado no computador. Em um novo terminal na raiz da UC:
 \begin{saida}[Windows — PowerShell]
 cd roteiro-6/parte-2/backend
-python -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
+python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 \end{saida}
 \begin{saida}[Linux ou macOS — alternativa]
 cd roteiro-6/parte-2/backend
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
+python3 -m pip install -r requirements.txt
 cp .env.example .env
 \end{saida}
 Edite o \texttt{.env} conforme o laboratório. Cada parte tem configuração própria;
@@ -174,8 +172,8 @@ ou com mais de duas casas decimais. Formatar em reais é responsabilidade da vie
 \end{conceito}
 
 \passo{2.4}{Conferir o backend antes de ligar a interface}
-Execute \path{.venv\Scripts\python.exe app.py} no Windows ou
-\path{.venv/bin/python app.py} no Linux/macOS. Abra
+Execute \texttt{python app.py} no Windows ou
+\texttt{python3 app.py} no Linux/macOS. Abra
 \url{http://127.0.0.1:5000/api/status}: a resposta deve indicar MariaDB.
 Depois abra \url{http://127.0.0.1:5000/api/servicos}. Inicialmente a lista estará vazia.
 Não inserimos registros automáticos para que você identifique suas próprias gravações.
@@ -257,7 +255,7 @@ Reinicie o MariaDB, salve e consulte o registro no phpMyAdmin.
 Envie URL do repositório, evidências das quatro operações e um parágrafo:
 ``O que mudou entre SQLite e MariaDB? Por que o frontend continua usando HTTP?''
 Inclua um SELECT de comprovação e uma captura da falha controlada do banco.
-Não inclua .env, ambiente virtual ou senhas reais no repositório.
+Não inclua o arquivo .env nem senhas reais no repositório.
 \end{boxTeste}
 
 \section{Migração opcional: trazer os registros do SQLite}
@@ -278,9 +276,9 @@ e usa uma única transação no destino. Se uma inserção falhar, desfaz o lote
 title={\pontosJanela\detokenize{backend/migrar_sqlite.py}},listing options={style=py}}
 
 \begin{saida}[Windows — no backend da Parte 2]
-.venv\Scripts\python.exe migrar_sqlite.py vitrine-origem.db
+python migrar_sqlite.py vitrine-origem.db
 \end{saida}
-No Linux/macOS, use \path{.venv/bin/python} com os mesmos argumentos.
+No Linux/macOS, use \path{python3} com os mesmos argumentos.
 Compare a quantidade de registros e amostras de ID/nome/preço nos dois bancos.
 Depois inicie a API MariaDB e abra a Vitrine. Rodar a importação de novo deve
 recusar o destino ocupado. Não use a aplicação durante a migração.
