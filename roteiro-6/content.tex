@@ -64,10 +64,12 @@ Para obter um arquivo, abra-o e clique em \textbf{Download raw file}
 (ícone de download na barra do arquivo). Se o botão estiver em um menu,
 abra o menu de ações do arquivo. Também é possível usar \textbf{Raw} e
 \textbf{Salvar como}, mantendo o nome e a extensão originais.
-Crie as pastas conforme a árvore deste roteiro. Os links abaixo de cada passo
-abrem o arquivo completo correspondente; não é necessário baixar um ZIP.
-O arquivo \texttt{.env.example} deve ser salvo com esse nome e depois copiado
-para \texttt{.env}, conforme as instruções de configuração.
+Siga os passos na ordem em que aparecem. Em cada passo, baixe somente o
+arquivo indicado pelo link do GitHub e salve-o no caminho informado.
+A árvore de pastas apresenta o \textbf{resultado ao final da atividade}; os
+marcadores entre colchetes indicam o passo em que cada arquivo será obtido.
+Os blocos de código servem para leitura e explicação do arquivo baixado.
+O arquivo local \texttt{.env} será criado por cópia do modelo no passo indicado.
 \end{repositorio}
 
 \section{Preparar o banco do laboratório}\label{sec:banco}
@@ -135,43 +137,41 @@ Execute \texttt{SELECT id, nome FROM categorias;} para comprovar.
 \end{boxTeste}
 
 \section{Criar a API e a interface}\label{sec:codigo}
-\passo{2.1}{Organizar os arquivos}
-Abra a pasta da UC no editor. Crie a estrutura abaixo ou acompanhe os arquivos
-prontos em \path{roteiro-6/parte-1/}. Todos os blocos deste PDF leem diretamente
-os arquivos distribuídos: o código do roteiro é o mesmo do exemplo executável.
-\begin{arvore}
-parte-1/
+\passo{2.1}{Preparar somente as pastas da atividade}
+Abra a pasta de trabalho da UC no VS Code. Dentro dela, crie a pasta
+\path{roteiro-6/parte-1/} e as subpastas \texttt{backend}, \texttt{frontend},
+\path{frontend/js/services}, \path{frontend/js/views} e \path{frontend/js/utils}.
+\textbf{Neste passo, prepare apenas as pastas.} Os arquivos serão baixados e
+salvos nos passos seguintes, usando os links que acompanham cada código.
+
+\begin{arvore}[Estrutura final — o marcador indica quando obter cada arquivo]
+roteiro-6/parte-1/
 |-- backend/
-|   |-- requirements.txt
-|   |-- .env.example
-|   |-- .env                 (cópia local; não publicar)
-|   |-- db.py
-|   |-- app.py
+|   |-- requirements.txt             [2.2]
+|   |-- .env.example                 [2.3a]
+|   |-- .env                         [2.3b: copiar e configurar]
+|   |-- db.py                       [2.3c]
+|   |-- app.py                      [2.4]
 |-- frontend/
-    |-- index.html
+    |-- index.html                  [3.1]
     |-- js/
-        |-- main.js
-        |-- services/categoriaService.js
-        |-- views/categoriaView.js
-        |-- utils/formatters.js
+        |-- main.js                 [3.5]
+        |-- services/categoriaService.js  [3.3]
+        |-- views/categoriaView.js        [3.4]
+        |-- utils/formatters.js           [3.2]
 \end{arvore}
 
-\passo{2.2}{Instalar as bibliotecas necessárias}
-Use o Python 3.9 ou superior já instalado no computador. No terminal, a partir
-da raiz da UC, instale as bibliotecas listadas em \texttt{requirements.txt}:
-\begin{saida}[Windows — PowerShell]
-cd roteiro-6/parte-1/backend
-python -m pip install -r requirements.txt
-Copy-Item .env.example .env
-\end{saida}
-Se o Windows não reconhecer \texttt{python}, substitua esse comando por
-\texttt{py -3} em todos os comandos Python deste roteiro.
-\begin{saida}[Linux ou macOS — alternativa ao bloco Windows]
-cd roteiro-6/parte-1/backend
-python3 -m pip install -r requirements.txt
-cp .env.example .env
-\end{saida}
+\begin{boxTeste}[O que deve existir agora?]
+No explorador do VS Code, confira as pastas vazias do projeto.
+A tabela acima é um mapa para consultar durante a atividade: cada número
+corresponde ao passo de mesmo número abaixo. Por exemplo, \texttt{app.py}
+será salvo somente no passo 2.4.
+\end{boxTeste}
+
+\passo{2.2}{Baixar os requisitos e instalar as bibliotecas}
+Primeiro, obtenha o arquivo \texttt{requirements.txt} pelo link do GitHub abaixo.
 \manterJunto{4}
+\textbf{Salvar em:} \path{roteiro-6/parte-1/backend/requirements.txt}.
 \noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/backend/requirements.txt}{\faGithub\ Abrir requirements.txt no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-1/backend/requirements.txt},
 title={\pontosJanela\detokenize{backend/requirements.txt}},listing options={style=txt}}
@@ -180,21 +180,58 @@ Flask fornece as rotas HTTP; Flask-CORS autoriza o frontend local de outra porta
 PyMySQL é o conector Python para MariaDB; python-dotenv carrega o arquivo local
 \texttt{.env}. Mesmo com ``MySQL'' no nome, o conector atende MariaDB.
 
+Com \texttt{requirements.txt} salvo em \texttt{backend}, abra o terminal
+integrado do VS Code. Use o Python 3.9 ou superior já instalado no computador.
+Os comandos a seguir partem da pasta de trabalho da UC:
+\begin{saida}[Windows — PowerShell]
+cd roteiro-6/parte-1/backend
+python -m pip install -r requirements.txt
+\end{saida}
+Se o Windows não reconhecer \texttt{python}, substitua-o por \texttt{py -3}
+em todos os comandos Python deste roteiro.
+\begin{saida}[Linux ou macOS — alternativa ao bloco Windows]
+cd roteiro-6/parte-1/backend
+python3 -m pip install -r requirements.txt
+\end{saida}
+Mantenha esse terminal na pasta \texttt{backend} para os passos de configuração
+e execução da API.
+
 \begin{dica}{Bibliotecas no laboratório}
-Com as bibliotecas já instaladas pelo professor, execute apenas a cópia de
-\texttt{.env.example} para \texttt{.env} e siga para a configuração do banco.
-Se a instalação estiver bloqueada, peça ao professor
+Se o professor já instalou as bibliotecas, salve o arquivo de requisitos e
+siga para o passo 2.3a. Se a instalação estiver bloqueada, peça ao professor
 para preparar as dependências no Python utilizado pela turma.
 \end{dica}
 
-\passo{2.3}{Configurar a conexão}
-Edite o arquivo \texttt{.env} criado no passo anterior. Host, porta, banco,
-usuário e senha devem corresponder ao que foi criado no phpMyAdmin.
+\passo{2.3a}{Baixar o modelo da configuração do banco}
+Baixe \texttt{.env.example} pelo link abaixo, mantendo esse nome, inclusive
+os pontos. Esse é o modelo distribuído no GitHub; a configuração usada pela
+sua aplicação será criada por cópia no próximo passo.
 \manterJunto{6}
+\textbf{Salvar em:} \path{roteiro-6/parte-1/backend/.env.example}.
 \noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/backend/.env.example}{\faGithub\ Abrir .env.example no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-1/backend/.env.example},
 title={\pontosJanela\detokenize{backend/.env.example — copiar para .env}},listing options={style=txt}}
+\passo{2.3b}{Criar a configuração local a partir do modelo}
+No mesmo terminal, dentro de \path{roteiro-6/parte-1/backend}, execute apenas
+o comando correspondente ao seu sistema:
+\begin{saida}[Windows — PowerShell]
+Copy-Item .env.example .env
+\end{saida}
+\begin{saida}[Linux ou macOS]
+cp .env.example .env
+\end{saida}
+Abra o arquivo \texttt{.env} que acabou de ser criado no VS Code. Ajuste host,
+porta, banco, usuário e senha conforme o phpMyAdmin. Ele é um \textbf{arquivo de
+texto de configuração da conexão}, mantido somente no seu computador.
+O arquivo \texttt{.env.example} continua sendo o modelo; edite os dados locais
+em \texttt{.env}. Esse é o arquivo da árvore que será criado por cópia, em vez
+de ser baixado pronto do GitHub.
+
+\passo{2.3c}{Baixar o módulo de conexão com o MariaDB}
+Obtenha agora o arquivo \texttt{db.py}. Ele lê a configuração que você acabou
+de preencher e fornece a conexão usada pela API.
 \manterJunto{24}
+\textbf{Salvar em:} \path{roteiro-6/parte-1/backend/db.py}.
 \noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/backend/db.py}{\faGithub\ Abrir db.py no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-1/backend/db.py},
 title={\pontosJanela\detokenize{backend/db.py}},listing options={style=py}}
@@ -207,12 +244,14 @@ a transação pendente é descartada. Os blocos \texttt{with} fecham cursor e co
 inclusive quando ocorre uma exceção.
 \end{conceito}
 
-\passo{2.4}{Implementar as quatro operações no Flask}
-Crie \texttt{app.py} completo. Leia nesta ordem: status, validação, GET, POST, PUT
+\passo{2.4}{Baixar a API com as quatro operações no Flask}
+Baixe \texttt{app.py} pelo link abaixo. Depois de salvá-lo, leia nesta ordem:
+status, validação, GET, POST, PUT
 e DELETE. Cada função de rota usa a conexão do passo anterior.
 \textbf{Não concatene os valores do formulário no SQL}: os marcadores
 \texttt{\%s} recebem os dados no segundo argumento de \texttt{execute()}.
 A tupla \texttt{(nome,)} tem vírgula porque contém um único elemento.
+\textbf{Salvar em:} \path{roteiro-6/parte-1/backend/app.py}.
 \noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/backend/app.py}{\faGithub\ Abrir app.py no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-1/backend/app.py},
 title={\pontosJanela\detokenize{backend/app.py}},listing options={style=py}}
@@ -237,43 +276,48 @@ Mantenha esse terminal aberto. Abra \url{http://127.0.0.1:5000/api/status} e
 a lista inicial deve ser \texttt{[]}. Se o terminal mostrar porta em uso, encerre
 com Ctrl+C somente a API anterior iniciada por você.
 
-\passo{3.1}{Criar a página completa}
+\passo{3.1}{Baixar a página HTML completa}
 O formulário usa ID oculto para distinguir cadastro e edição. Os IDs do HTML
 serão usados nos módulos JavaScript. Incluímos o CSS Bootstrap por CDN e o
 arquivo de entrada com \texttt{type="module"}.
+\textbf{Salvar em:} \path{roteiro-6/parte-1/frontend/index.html}.
 \noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/frontend/index.html}{\faGithub\ Abrir index.html no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-1/frontend/index.html},
 title={\pontosJanela\detokenize{frontend/index.html}},listing options={style=html}}
 
-\passo{3.2}{Criar o utilitário de segurança da apresentação}
+\passo{3.2}{Baixar o utilitário de apresentação}
 O nome digitado deve aparecer como texto, inclusive se contiver sinais de HTML.
 O utilitário é puro: recebe um valor e devolve texto escapado; não acessa o DOM.
 \manterJunto{6}
+\textbf{Salvar em:} \path{roteiro-6/parte-1/frontend/js/utils/formatters.js}.
 \noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/frontend/js/utils/formatters.js}{\faGithub\ Abrir formatters.js no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-1/frontend/js/utils/formatters.js},
 title={\pontosJanela\detokenize{js/utils/formatters.js}},listing options={style=js}}
 
-\passo{3.3}{Concentrar o HTTP no serviço}
+\passo{3.3}{Baixar o serviço de comunicação HTTP}
 O serviço envia JSON e verifica \texttt{resposta.ok}. Fetch não transforma
 automaticamente HTTP 404, 409 ou 503 em exceção. A resposta 204 não tem corpo:
 por isso não chamamos \texttt{json()} nesse caso. Não usamos LocalStorage.
 \manterJunto{34}
+\textbf{Salvar em:} \path{roteiro-6/parte-1/frontend/js/services/categoriaService.js}.
 \noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/frontend/js/services/categoriaService.js}{\faGithub\ Abrir categoriaService.js no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-1/frontend/js/services/categoriaService.js},
 title={\pontosJanela\detokenize{js/services/categoriaService.js}},listing options={style=js}}
 
-\passo{3.4}{Renderizar a lista e o retorno das operações}
+\passo{3.4}{Baixar a view da lista e das mensagens}
 A view cuida do DOM. Cada botão guarda o ID em \texttt{data-id}; o nome visível
 passa pelo utilitário de escape antes de entrar no HTML.
 \manterJunto{21}
+\textbf{Salvar em:} \path{roteiro-6/parte-1/frontend/js/views/categoriaView.js}.
 \noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/frontend/js/views/categoriaView.js}{\faGithub\ Abrir categoriaView.js no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-1/frontend/js/views/categoriaView.js},
 title={\pontosJanela\detokenize{js/views/categoriaView.js}},listing options={style=js}}
 
-\passo{3.5}{Conectar os eventos aos serviços e às views}
+\passo{3.5}{Baixar o arquivo de entrada e conectar os eventos}
 O arquivo de entrada mantém a última lista em memória, preenche o formulário
 na edição e pede confirmação na exclusão. O botão Salvar fica desabilitado
 durante o envio. A tela só anuncia gravação depois de a API confirmar.
+\textbf{Salvar em:} \path{roteiro-6/parte-1/frontend/js/main.js}.
 \noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/frontend/js/main.js}{\faGithub\ Abrir main.js no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-1/frontend/js/main.js},
 title={\pontosJanela\detokenize{js/main.js}},listing options={style=js}}

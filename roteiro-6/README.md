@@ -19,7 +19,15 @@ A conta de aplicação tem somente SELECT/INSERT/UPDATE/DELETE.
 3. A senha nos exemplos é **didática, de uso local**. Combine a senha com o professor,
    ajuste o SQL antes de criar as contas e o `.env` de cada parte. Não use root na API.
    `CREATE USER IF NOT EXISTS` não muda senha de conta existente.
-4. Abra o backend da parte desejada e use o Python já instalado no computador.
+4. Siga a sequência numerada do PDF: prepare primeiro somente as pastas.
+   A árvore apresenta a estrutura final, com o passo de obtenção de cada arquivo.
+   Em cada passo, use o link GitHub, baixe o arquivo e salve no destino indicado.
+   O `.env` é criado por cópia do `.env.example` e preenchido localmente.
+
+Os comandos abaixo são um resumo de execução. Antes da instalação, salve
+`backend/requirements.txt` pelo link do PDF; antes da cópia da configuração,
+salve `backend/.env.example`. Para iniciar a API, conclua também os passos de
+obtenção de `backend/db.py` e `backend/app.py`. Use o Python instalado no computador.
 
 ### Windows (PowerShell, a partir da raiz da UC)
 

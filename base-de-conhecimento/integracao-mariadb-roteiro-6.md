@@ -44,6 +44,16 @@ Cada parte exige evidências de C/R/U/D, SELECT no phpMyAdmin, persistência ap�
 reiniciar Flask e uma falha controlada de banco. Alternar operação e explicação
 entre integrantes da dupla.
 
+## Sequência de obtenção dos arquivos
+
+As árvores representam a estrutura final; seus marcadores remetem aos passos
+da atividade. No primeiro contato, criar somente as pastas. A cada passo,
+baixar o arquivo pelo link GitHub e salvar no caminho indicado. O PDF explica
+o código completo já distribuído; não apresentar baixar e digitar como opções
+concorrentes. Obter `requirements.txt` antes do pip e `.env.example` antes da
+cópia para `.env`; baixar `db.py` e `app.py` antes de iniciar a API. O `.env`
+é um arquivo local de configuração, criado por cópia e editado na aula.
+
 ## Materiais e manutenção
 
 - `roteiro-6/main.tex` e `content.tex`: Parte 1.
