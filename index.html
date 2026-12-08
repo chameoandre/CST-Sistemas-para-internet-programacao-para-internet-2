@@ -3328,6 +3328,217 @@
     .marcacao-verde { color: var(--bs-success-text-emphasis); }
     .marcacao-azul { color: var(--bs-primary-text-emphasis); }
     [data-cronograma-painel] > h3 { font-size: 1.2rem; color: var(--text-heading); }
+
+    /* ---- Sistema Avaliativo (Padrão PI-II adaptado para ProgWeb 2) ---- */
+    .aval-inst-card {
+      background: var(--bg-card-hover);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+    }
+    .aval-peso-chip {
+      font-family: var(--font-mono);
+      font-size: var(--fs-caption);
+      font-weight: 700;
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: var(--text-heading);
+    }
+    .aval-sync-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      padding: 0.75rem 1rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-color);
+      background: var(--bg-card-hover);
+      font-size: var(--fs-small);
+      color: var(--text-main);
+    }
+    .aval-sync-banner.ok { border-left: 4px solid var(--accent-emerald); }
+    .aval-sync-banner.warn { border-left: 4px solid var(--accent-amber); }
+    .aval-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 0.75rem;
+    }
+    .aval-kpi-card {
+      background: var(--bg-card-hover);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 0.85rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+    .aval-kpi-num {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: var(--text-heading);
+      line-height: 1.2;
+    }
+    .aval-kpi-lbl {
+      font-size: var(--fs-caption);
+      color: var(--text-muted);
+    }
+    .aval-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    .aval-select-auto {
+      width: auto;
+      background: var(--bg-card-hover);
+      color: var(--text-main);
+      border-color: var(--border-color);
+    }
+    .aval-search-inp {
+      max-width: 260px;
+      background: var(--bg-card-hover);
+      color: var(--text-main);
+      border-color: var(--border-color);
+    }
+    .aval-card-box {
+      background: var(--bg-card-hover);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 1.15rem;
+    }
+    .aval-empty-box {
+      background: var(--bg-card-hover);
+      border: 1px dashed var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 2.5rem 1.5rem;
+      text-align: center;
+    }
+    .aval-table {
+      font-size: var(--fs-small);
+      color: var(--text-main);
+    }
+    .aval-table thead th {
+      background: var(--bg-card);
+      color: var(--text-heading);
+      font-size: var(--fs-caption);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .aval-row-total td {
+      background: var(--bg-card);
+      border-top: 2px solid var(--border-color);
+    }
+    .aval-row-inativo {
+      opacity: 0.65;
+    }
+    .aval-celula {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 82px;
+      padding: 0.35rem 0.55rem;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-card);
+      color: var(--text-heading);
+      font-size: var(--fs-label);
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .aval-celula:hover {
+      transform: translateY(-1px);
+      border-color: var(--accent-blue);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
+    }
+    .aval-celula-top {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      line-height: 1.2;
+    }
+    .aval-celula-sub {
+      font-size: var(--fs-label);
+      color: var(--text-muted);
+      margin-top: 0.1rem;
+    }
+    .aval-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-size: var(--fs-label);
+      font-weight: 600;
+      border: 1px solid var(--border-color);
+      white-space: nowrap;
+    }
+    .aval-st-entregue {
+      background: rgba(5, 150, 105, 0.12);
+      color: var(--bs-success-text-emphasis);
+      border-color: rgba(5, 150, 105, 0.35);
+    }
+    .aval-st-pendente {
+      background: rgba(217, 119, 6, 0.14);
+      color: var(--bs-warning-text-emphasis);
+      border-color: rgba(217, 119, 6, 0.4);
+    }
+    .aval-st-nao {
+      background: rgba(225, 29, 72, 0.12);
+      color: var(--bs-danger-text-emphasis);
+      border-color: rgba(225, 29, 72, 0.35);
+    }
+    .aval-st-aberto {
+      background: var(--bg-card);
+      color: var(--text-muted);
+      border-color: var(--border-color);
+    }
+    .aval-selo {
+      display: inline-block;
+      padding: 0.12rem 0.45rem;
+      border-radius: 999px;
+      font-size: var(--fs-label);
+      font-weight: 600;
+      border: 1px solid var(--border-color);
+      background: var(--bg-card);
+      color: var(--text-muted);
+    }
+    .aval-selo.pub {
+      background: rgba(5, 150, 105, 0.12);
+      color: var(--bs-success-text-emphasis);
+      border-color: rgba(5, 150, 105, 0.35);
+    }
+    .aval-selo.parcial {
+      background: rgba(217, 119, 6, 0.14);
+      color: var(--bs-warning-text-emphasis);
+      border-color: rgba(217, 119, 6, 0.4);
+    }
+    .aval-link-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: var(--fs-label);
+      border: 1px solid var(--border-color);
+      background: var(--bg-card);
+      color: var(--accent-blue);
+      text-decoration: none;
+    }
+    .aval-link-pill:hover {
+      border-color: var(--accent-blue);
+      text-decoration: underline;
+    }
+    .aval-modal-box {
+      max-width: 720px;
+      width: 94%;
+    }
 </style>
 </head>
 
@@ -5267,208 +5478,10 @@
       </div>
     </div>
 
-    <!-- ABA 5: SISTEMA AVALIATIVO & NOTIFICAÇÕES (ESTILO PI 1 & PI 2) -->
+    <!-- ABA 6: SISTEMA AVALIATIVO, ENTREGAS & FECHAMENTO SIGAA (PADRÃO PI-II) -->
     <div class="tab-pane" id="tab-avaliacao">
-      <div class="panel-card">
-        
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-          <div>
-            <h2 class="panel-title mb-1"><i class="fa-solid fa-graduation-cap text-primary"></i> Painel de Avaliações, Notas &amp; Notificações</h2>
-            <p class="panel-subtitle mb-0">Gestão integrada de notas por rubricas, fechamento acadêmico e notificações aos estudantes por e-mail institucional (estilo Projeto Integrador):</p>
-          </div>
-          <div class="d-flex align-items-center gap-2 flex-wrap">
-            <button onclick="dispararEmailTurmaCompleta()" class="btn-action btn-outline-action docente-only" style="border-color: var(--accent-blue); color: var(--accent-blue);" title="Abrir e-mail com todos os estudantes no CCO">
-              <i class="fa-solid fa-envelope-open-text me-1"></i> E-mail para Toda a Turma
-            </button>
-            <button onclick="exportarTabelaFechamentoSIGAA()" class="btn-action btn-outline-action docente-only" title="Copiar notas em formato de planilha TSV para colar direto no SIGAA">
-              <i class="fa-solid fa-copy me-1"></i> Copiar Tabela SIGAA
-            </button>
-          </div>
-        </div>
-
-        <!-- INSTRUMENTOS OFICIAIS DE AVALIAÇÃO (PPC) -->
-        <div class="row g-3 mb-4">
-          <div class="col-md-3">
-            <div class="p-3 rounded h-100" style="background: var(--bg-card-hover); border: 1px solid var(--border-color); border-top: 4px solid var(--accent-rose);">
-              <span class="badge-pill" style="background: rgba(225, 29, 72, 0.15); color: var(--accent-rose); border-color: var(--accent-rose);">INSTRUMENTO A1 (PESO 20%)</span>
-              <h3 class="font-outfit fs-6 fw-bold text-heading mt-2 mb-1">Avaliação Teórica</h3>
-              <p class="text-muted small mb-0">Avaliação conceitual individual sobre ES6 Modules, manipulação do DOM, Fetch API assíncrona, HTTP REST, CORS e arquiteturas web.</p>
-            </div>
-          </div>
-          <div class="col-md-3">
-            <div class="p-3 rounded h-100" style="background: var(--bg-card-hover); border: 1px solid var(--border-color); border-top: 4px solid var(--accent-amber);">
-              <span class="badge-pill badge-pill-amber">INSTRUMENTO A2 (PESO 20%)</span>
-              <h3 class="font-outfit fs-6 fw-bold text-heading mt-2 mb-1">Curso Ministrado na SNCT</h3>
-              <p class="text-muted small mb-0">Curricularização da Extensão: planejamento, produção didática e ministração de minicurso/oficina prática durante a Semana Nacional de C&amp;T.</p>
-            </div>
-          </div>
-          <div class="col-md-3">
-            <div class="p-3 rounded h-100" style="background: var(--bg-card-hover); border: 1px solid var(--border-color); border-top: 4px solid var(--accent-emerald);">
-              <span class="badge-pill badge-pill-green">INSTRUMENTO A3 (PESO 35%)</span>
-              <h3 class="font-outfit fs-6 fw-bold text-heading mt-2 mb-1">Site com Fetch &amp; Flask</h3>
-              <p class="text-muted small mb-0">Implementação full-stack desacoplada (Vitrine Comunitária), microbackend Python Flask, SQLite e contingência offline.</p>
-            </div>
-          </div>
-          <div class="col-md-3">
-            <div class="p-3 rounded h-100" style="background: var(--bg-card-hover); border: 1px solid var(--border-color); border-top: 4px solid var(--accent-blue);">
-              <span class="badge-pill badge-pill-blue">INSTRUMENTO A4 (PESO 25%)</span>
-              <h3 class="font-outfit fs-6 fw-bold text-heading mt-2 mb-1">Demais Entregas Agrupadas</h3>
-              <p class="text-muted small mb-0">Roteiros práticos semanais de laboratório (Roteiros 1 a 8), pontualidade, engajamento e publicações no GitHub Pages.</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- SUBNAV DE ABAS (ESTILO PI 1 & PI 2) -->
-        <div class="notas-subnav" role="tablist">
-          <button class="notas-subtab-btn active" onclick="trocarSubAbaNotas('entregas', this)" role="tab">
-            <i class="fa-solid fa-list-check"></i> 1. Entregas &amp; Rubricas por Equipe
-          </button>
-          <button class="notas-subtab-btn" onclick="trocarSubAbaNotas('alunos', this)" role="tab">
-            <i class="fa-solid fa-users"></i> 2. Estudantes &amp; E-mails para Notificação
-          </button>
-          <button class="notas-subtab-btn" onclick="trocarSubAbaNotas('fechamento', this)" role="tab">
-            <i class="fa-solid fa-calculator"></i> 3. Fechamento de Notas &amp; Exportação SIGAA
-          </button>
-          <button class="notas-subtab-btn" onclick="trocarSubAbaNotas('matriz', this)" role="tab">
-            <i class="fa-solid fa-table-cells"></i> 4. Matriz Oficial de Rubricas (4 Dimensões)
-          </button>
-        </div>
-
-        <!-- SUBABA 1: ENTREGAS & RUBRICAS POR EQUIPE -->
-        <div class="subtab-pane active" id="subtab-entregas">
-          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-            <div>
-              <h3 class="font-outfit fs-5 fw-bold text-heading mb-1"><i class="bi bi-clipboard2-check-fill text-success me-1"></i> Quadro Consolidado de Avaliações Registradas</h3>
-              <p class="text-muted small mb-0">Notas atribuídas às equipes por demanda com histórico de pareceres formativos e disparo de notificações:</p>
-            </div>
-            <div class="d-flex align-items-center gap-2">
-              <label class="small text-muted fw-bold mb-0">Filtrar Demanda:</label>
-              <select id="selectFiltroDemandaRubrica" class="form-select form-select-sm" style="width: auto; background: var(--bg-card-hover); color: var(--text-main); border-color: var(--border-color);" onchange="renderizarTabelaRubricas(this.value)">
-                <!-- Opções preenchidas dinamicamente -->
-              </select>
-            </div>
-          </div>
-
-          <div id="tabelaAvaliacoesContainer" class="table-responsive">
-            <!-- Tabela preenchida via JS -->
-          </div>
-        </div>
-
-        <!-- SUBABA 2: ESTUDANTES & E-MAILS PARA NOTIFICAÇÃO -->
-        <div class="subtab-pane" id="subtab-alunos">
-          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-            <div>
-              <h3 class="font-outfit fs-5 fw-bold text-heading mb-1"><i class="fa-solid fa-users-gear text-primary me-1"></i> Roster de Estudantes &amp; Notificações por E-mail</h3>
-              <p class="text-muted small mb-0">Gerencie a vinculação de e-mails institucionais às equipes para envio automático de devolutivas e comunicados:</p>
-            </div>
-            <div class="d-flex align-items-center gap-2 flex-wrap docente-only">
-              <button onclick="abrirModalNovoAluno()" class="btn-action btn-primary-action py-1 px-3" style="font-size: 0.8rem;">
-                <i class="fa-solid fa-user-plus me-1"></i> + Cadastrar Estudante
-              </button>
-            </div>
-          </div>
-
-          <div class="table-responsive mb-4" id="tabelaAlunosContainer">
-            <!-- Tabela de alunos preenchida via JS -->
-          </div>
-
-          <!-- IMPORTAÇÃO RÁPIDA ESTILO PI 2 -->
-          <div class="p-3 rounded docente-only" style="background: var(--bg-card-hover); border: 1px dashed var(--border-color);">
-            <h4 class="font-outfit fs-6 fw-bold text-heading mb-1"><i class="fa-solid fa-file-import text-success me-1"></i> Importação em Lote da Lista da Turma (SIGAA)</h4>
-            <p class="text-muted small mb-2">Cole uma linha por estudante no formato: <code>Nome Completo; Nome ou Número da Equipe; email@aluno.ifsc.edu.br</code></p>
-            <form onsubmit="processarImportacaoAlunos(event)">
-              <textarea class="form-control form-control-sm mb-2" id="textareaImportarAlunos" rows="3" placeholder="Ana Souza; Equipe 1 — Vitrine Comercial; ana.souza@aluno.ifsc.edu.br&#10;Bruno Lima; Equipe 2 — Portal PetCare; bruno.lima@aluno.ifsc.edu.br"></textarea>
-              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <span class="text-muted small">Alunos com o mesmo nome e equipe terão seus e-mails atualizados automaticamente.</span>
-                <button type="submit" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-check me-1"></i> Importar Roster</button>
-              </div>
-            </form>
-          </div>
-        </div>
-
-        <!-- SUBABA 3: FECHAMENTO DE NOTAS & EXPORTAÇÃO SIGAA -->
-        <div class="subtab-pane" id="subtab-fechamento">
-          <div class="pi-formula-box">
-            <div>
-              <strong><i class="fa-solid fa-calculator text-success me-1"></i> Fórmula Oficial de Fechamento:</strong>
-              <span>Média Final (MF) = (Nota A1 × 0,25) + (Nota A2 × 0,35) + (Nota A3 × 0,40)</span>
-            </div>
-            <span class="badge-pill badge-pill-green">Aprovação Direta: MF &ge; 6,0</span>
-          </div>
-
-          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-            <div>
-              <h3 class="font-outfit fs-5 fw-bold text-heading mb-1"><i class="fa-solid fa-table text-primary me-1"></i> Planilha Consolidada de Notas Finais</h3>
-              <p class="text-muted small mb-0">Cálculo individualizado da média ponderada com arredondamento acadêmico oficial:</p>
-            </div>
-            <button onclick="exportarTabelaFechamentoSIGAA()" class="btn-action btn-outline-action" title="Copia o conteúdo da tabela em formato TSV para colar diretamente na planilha do SIGAA">
-              <i class="fa-solid fa-copy text-primary me-1"></i> Copiar Tabela para Planilha (SIGAA)
-            </button>
-          </div>
-
-          <div class="table-responsive mb-3" id="tabelaFechamentoContainer">
-            <!-- Tabela preenchida via JS -->
-          </div>
-          <div class="small text-muted">
-            <i class="bi bi-info-circle me-1"></i> <strong>Dica SIGAA:</strong> Ao clicar em <em>Copiar Tabela para Planilha</em>, as notas são copiadas como colunas tabuladas (TSV) prontas para serem coladas direto no Excel, Google Sheets ou no diário eletrônico do SIGAA.
-          </div>
-        </div>
-
-        <!-- SUBABA 4: MATRIZ OFICIAL DE RUBRICAS (4 DIMENSÕES) -->
-        <div class="subtab-pane" id="subtab-matriz">
-          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-            <div>
-              <h3 class="font-outfit fs-5 fw-bold text-heading mb-1"><i class="bi bi-ui-checks-grid text-primary me-1"></i> Matriz Oficial de Rubricas de Avaliação Formativa (ProgWeb 2)</h3>
-              <p class="text-muted small mb-0">Critérios estruturados em 4 dimensões (0.0 a 2.5 pontos cada), aplicados nos checkpoints e no projeto final:</p>
-            </div>
-            <span class="badge-pill badge-pill-blue">Pontuação Máxima: 10,0 Pontos</span>
-          </div>
-
-          <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0" style="font-size: 0.82rem;">
-              <thead style="background: var(--bg-card);">
-                <tr>
-                  <th style="width: 22%;">Dimensão Técnica</th>
-                  <th style="width: 19.5%;">Insuficiente (0,5 pt)</th>
-                  <th style="width: 19.5%;">Em Desenvolvimento (1,2 pt)</th>
-                  <th style="width: 19.5%;">Conforme (2,0 pt)</th>
-                  <th style="width: 19.5%;">Excelente (2,5 pt)</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td class="fw-bold text-heading">1. Arquitetura Modular ES6 &amp; Organização</td>
-                  <td class="text-muted">Código monolítico em único script; variáveis globais sem escopo; pastas desorganizadas.</td>
-                  <td class="text-muted">Separação parcial em módulos; export/import com dependências circulares ou escopos misturados.</td>
-                  <td class="text-muted">Módulos ES6 bem estruturados em camadas (dados, serviços, renderização); raiz de arquivos limpa.</td>
-                  <td class="text-heading fw-semibold">Arquitetura modular de alto nível, desacoplada, imports nomeados limpos, comentários e manutenibilidade exemplar.</td>
-                </tr>
-                <tr>
-                  <td class="fw-bold text-heading">2. Manipulação do DOM, Forms &amp; Reatividade</td>
-                  <td class="text-muted">Sem validação de formulários; erros de NaN em cálculos numéricos; DOM estático ou com bugs.</td>
-                  <td class="text-muted">Manipulação funcional do DOM, porém com cálculos inconsistentes sem proteção defensiva contra NaN.</td>
-                  <td class="text-muted">Eventos reativos (change/input), parsing numérico defensivo (parseFloat/parseInt) e cálculos em tempo real.</td>
-                  <td class="text-heading fw-semibold">Reatividade fluida com debounce/feedback dinâmico, sanitização rigorosa de inputs e formatação monetária (Intl).</td>
-                </tr>
-                <tr>
-                  <td class="fw-bold text-heading">3. Assincronismo, Fetch API &amp; Microback-end</td>
-                  <td class="text-muted">Sem consumo de dados assíncronos ou falhas sistemáticas de CORS/404 não tratadas.</td>
-                  <td class="text-muted">Fetch API básica sem blocos try/catch ou sem tratamento de status HTTP (4xx / 5xx) no cliente.</td>
-                  <td class="text-muted">Consumo assíncrono correto com async/await, conversão json(), tratamento de rotas e try/catch seguro.</td>
-                  <td class="text-heading fw-semibold">Integração assíncrona robusta, tratamento refinado de erros na UI, fallbacks elegantes e rotas RESTful integradas.</td>
-                </tr>
-                <tr>
-                  <td class="fw-bold text-heading">4. UX, Feedback Visual &amp; Deploy GitHub Pages</td>
-                  <td class="text-muted">Layout quebrado em mobile; ausência de feedback de carregamento; sem deploy público no GitHub Pages.</td>
-                  <td class="text-muted">Layout responsivo básico; feedback visual ausente; deploy com links quebrados ou sem .nojekyll.</td>
-                  <td class="text-muted">Bootstrap 5 responsivo, mobile-first, alerts/spinners de feedback e deploy 100% ativo no GitHub Pages.</td>
-                  <td class="text-heading fw-semibold">Design refinado, contraste acessível, modais/toasts fluidos, zero erros de console e deploy live impecável.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
+      <div class="panel-card" id="avaliacaoRootContainer">
+        <!-- Renderizado dinamicamente por js/views/avaliacaoView.js -->
       </div>
     </div>
 
@@ -6619,10 +6632,11 @@ Para consolidar os conteúdos de interface responsiva (Bootstrap 5), manipulaç�
               <div class="bb-col-group">
                 <h5>COMPOSIÇÃO DE MÉDIAS</h5>
                 <ul class="bb-sublink-list">
-                  <li><a href="javascript:void(0)" onclick="navegarViaMenuBB('tab-avaliacao')" class="bb-sublink"><span class="bb-bullet">›</span> Calculadora Interativa de Médias (A1, A2 e A3)</a></li>
-                  <li><a href="javascript:void(0)" onclick="navegarViaMenuBB('tab-avaliacao')" class="bb-sublink"><span class="bb-bullet">›</span> Avaliação Teórica A1 (25% da nota)</a></li>
-                  <li><a href="javascript:void(0)" onclick="navegarViaMenuBB('tab-avaliacao')" class="bb-sublink"><span class="bb-bullet">›</span> Roteiros Práticos A2 (35% com rubrica)</a></li>
-                  <li><a href="javascript:void(0)" onclick="navegarViaMenuBB('tab-avaliacao')" class="bb-sublink"><span class="bb-bullet">›</span> Projeto Integrador A3 (40% da nota)</a></li>
+                  <li><a href="javascript:void(0)" onclick="navegarViaMenuBB('tab-avaliacao')" class="bb-sublink"><span class="bb-bullet">›</span> Painel de Entregas, Notas &amp; Fechamento SIGAA</a></li>
+                  <li><a href="javascript:void(0)" onclick="navegarViaMenuBB('tab-avaliacao')" class="bb-sublink"><span class="bb-bullet">›</span> Avaliação Teórica A1 (20% padrão)</a></li>
+                  <li><a href="javascript:void(0)" onclick="navegarViaMenuBB('tab-avaliacao')" class="bb-sublink"><span class="bb-bullet">›</span> Curso na SNCT A2 (20% padrão)</a></li>
+                  <li><a href="javascript:void(0)" onclick="navegarViaMenuBB('tab-avaliacao')" class="bb-sublink"><span class="bb-bullet">›</span> Vitrine com Fetch &amp; Flask A3 (35% padrão)</a></li>
+                  <li><a href="javascript:void(0)" onclick="navegarViaMenuBB('tab-avaliacao')" class="bb-sublink"><span class="bb-bullet">›</span> Roteiros &amp; Participação A4 (25% padrão)</a></li>
                 </ul>
               </div>
               <div class="bb-col-group">
@@ -7354,6 +7368,6 @@ Para consolidar os conteúdos de interface responsiva (Bootstrap 5), manipulaç�
   </footer>
 
   <!-- FRONTEND MODULARIZADO COM ES6 MODULES -->
-  <script type="module" src="js/app.js?v=20261130_sigaa"></script>
+  <script type="module" src="js/app.js?v=20261208_aval"></script>
 </body>
 </html>

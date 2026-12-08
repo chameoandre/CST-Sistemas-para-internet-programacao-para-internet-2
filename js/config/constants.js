@@ -21,7 +21,7 @@ export const MODULOS_SISTEMA_PADRAO = [
   { id: 'tab-extensao', nome: '3. Extensão SNCT (40h)', icone: 'bi bi-megaphone-fill', cor: 'text-purple', grupo: 'Extensão & Entregas', descricao: 'Curricularização, 8 frentes de produção e oficinas de 120 min', padraoVisivel: true, fixo: false },
   { id: 'tab-demandas', nome: '4. Demandas & Checkpoints', icone: 'fa-solid fa-list-check', cor: 'text-warning', grupo: 'Extensão & Entregas', descricao: 'Mural de demandas da semana, prazos e recados das equipes', padraoVisivel: true, fixo: false },
   { id: 'tab-raio-x', nome: '0. Raio-X & Panorama Geral', icone: 'bi bi-speedometer2', cor: 'text-primary', grupo: 'Visão Geral', descricao: 'Panorama conceitual, arquitetura em camadas e objetivos da UC', padraoVisivel: false, fixo: false },
-  { id: 'tab-avaliacao', nome: '5. Sistema Avaliativo & Rubricas', icone: 'bi bi-calculator-fill', cor: 'text-warning', grupo: 'Avaliação & PPC', descricao: 'Critérios das avaliações A1, A2 e A3 e simulador de notas', padraoVisivel: false, fixo: false },
+  { id: 'tab-avaliacao', nome: '5. Sistema Avaliativo & Rubricas', icone: 'bi bi-calculator-fill', cor: 'text-warning', grupo: 'Avaliação & PPC', descricao: 'Entregas por roteiro, notas A1–A4, rubricas e fechamento SIGAA', padraoVisivel: false, fixo: false },
   { id: 'tab-ementa', nome: '6. Ementa Oficial & PPC', icone: 'bi bi-book-half', cor: 'text-secondary', grupo: 'Avaliação & PPC', descricao: 'Conteúdo programático formal e bibliografia básica/complementar', padraoVisivel: false, fixo: false },
   { id: 'tab-sigaa', nome: '7. Central de Tarefas no SIGAA', icone: 'bi bi-mortarboard-fill', cor: 'text-primary', grupo: 'Avaliação & PPC', descricao: 'Controle de prazos e sincronização de envios no SIGAA', padraoVisivel: false, fixo: false }
 ];
@@ -275,16 +275,18 @@ export const EQUIPES_PROGWEB2 = [
       "Equipe 6 — Acessibilidade em Espaços Públicos"
     ];
 
+export const IDS_ESTUDANTES_INATIVOS_SIGAA = ["2", "6", "7", "9", "22"];
+
 export const ESTUDANTES_PADRAO = [
       { id: "1", matricula: "202510706080", nome: "Antonio Duarte de Avila Neto", equipe: "Sem equipe definida", email: "antonioduarte1991@hotmail.com", ativo: true },
-      { id: "2", matricula: "202510704356", nome: "Arthur Bressan Silva", equipe: "Sem equipe definida", email: "arthurbressan789@gmail.com", ativo: true },
+      { id: "2", matricula: "202510704356", nome: "Arthur Bressan Silva", equipe: "Sem equipe definida", email: "arthurbressan789@gmail.com", ativo: false },
       { id: "3", matricula: "202510704359", nome: "Bernardo Luz da Silva", equipe: "Sem equipe definida", email: "bernardinholuz@gmail.com", ativo: true },
       { id: "4", matricula: "202510704126", nome: "Caio Siega Larroque", equipe: "Sem equipe definida", email: "caio1611sl@gmail.com", ativo: true },
       { id: "5", matricula: "202510704365", nome: "Felipe Machado da Silveira", equipe: "Sem equipe definida", email: "felipems3004@gmail.com", ativo: true },
-      { id: "6", matricula: "202510704131", nome: "Gustavo Freitas Lima", equipe: "Sem equipe definida", email: "sinarasurfvilla@hotmail.com", ativo: true },
-      { id: "7", matricula: "202510705413", nome: "Henrique de Souza Figueredo", equipe: "Sem equipe definida", email: "figueredosouzahenrique@gmail.com", ativo: true },
+      { id: "6", matricula: "202510704131", nome: "Gustavo Freitas Lima", equipe: "Sem equipe definida", email: "sinarasurfvilla@hotmail.com", ativo: false },
+      { id: "7", matricula: "202510705413", nome: "Henrique de Souza Figueredo", equipe: "Sem equipe definida", email: "figueredosouzahenrique@gmail.com", ativo: false },
       { id: "8", matricula: "202510706851", nome: "Henrique Marcondes de Medeiros", equipe: "Sem equipe definida", email: "henrique.marcondes@outlook.com", ativo: true },
-      { id: "9", matricula: "202510704132", nome: "Igor Goncalves Pinheiro", equipe: "Sem equipe definida", email: "igorgoncalvesp20@gmail.com", ativo: true },
+      { id: "9", matricula: "202510704132", nome: "Igor Goncalves Pinheiro", equipe: "Sem equipe definida", email: "igorgoncalvesp20@gmail.com", ativo: false },
       { id: "10", matricula: "202510704367", nome: "Igor Strauch Perrot", equipe: "Sem equipe definida", email: "igorperrot006@gmail.com", ativo: true },
       { id: "11", matricula: "202510704139", nome: "Jhulia Vitoria Adao dos Santos", equipe: "Sem equipe definida", email: "jhuliavitoria226@gmail.com", ativo: true },
       { id: "12", matricula: "202510704146", nome: "Julia Melo Fonseca", equipe: "Sem equipe definida", email: "mfjulia07@gmail.com", ativo: true },
@@ -297,7 +299,7 @@ export const ESTUDANTES_PADRAO = [
       { id: "19", matricula: "202523204395", nome: "Sabrina Moro Villela Pacheco", equipe: "Sem equipe definida", email: "sabrinap@ifsc.edu.br", ativo: true },
       { id: "20", matricula: "202510706162", nome: "Samuel da Silveira Dick", equipe: "Sem equipe definida", email: "samuka.silveira@gmail.com", ativo: true },
       { id: "21", matricula: "202510704353", nome: "Valentim Aita do Nascimento", equipe: "Sem equipe definida", email: "valentim.2018307217@aluno.iffar.edu.br", ativo: true },
-      { id: "22", matricula: "202510704379", nome: "Victor Fioravante Xavier", equipe: "Sem equipe definida", email: "victor.f2006@aluno.ifsc.edu.br", ativo: true },
+      { id: "22", matricula: "202510704379", nome: "Victor Fioravante Xavier", equipe: "Sem equipe definida", email: "victor.f2006@aluno.ifsc.edu.br", ativo: false },
       { id: "23", matricula: "202510704380", nome: "Victor Sirigu Hasegawa", equipe: "Sem equipe definida", email: "victor.sirigu@gmail.com", ativo: true },
       { id: "24", matricula: "202510704355", nome: "Yan Martins Ody", equipe: "Sem equipe definida", email: "yanescoteiro@gmail.com", ativo: true }
     ];

@@ -77,6 +77,15 @@ export function obterUsuarioLogadoGoogle() {
   return usuarioLogado;
 }
 
+export function obterIdTokenGoogle() {
+  const sessao = obterUsuarioLogadoGoogle() || carregarSessaoGoogle();
+  if (!sessao || !sessao.idToken) return '';
+  if (sessao.tokenExp && Number(sessao.tokenExp) * 1000 < Date.now() + 15000) {
+    return '';
+  }
+  return String(sessao.idToken);
+}
+
 export function initGoogleAuth(alunosLista = [], callbackAtualizacao = null) {
   // 1. Restaura sessão salva
   usuarioLogado = carregarSessaoGoogle();
@@ -133,6 +142,8 @@ function aoReceberCredencial(response, alunosLista, callbackAtualizacao) {
     email: payload.email,
     picture: payload.picture || '',
     sub: payload.sub,
+    idToken: response.credential,
+    tokenExp: payload.exp || 0,
     alunoId: alunoMatch ? String(alunoMatch.id) : '',
     matricula: alunoMatch ? String(alunoMatch.matricula || '') : '',
     origem: 'google'

@@ -1,5 +1,7 @@
 \newcommand{\linkComandos}{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/comandos-parte-1.md}
 \newcommand{\repoParteUm}{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1}
+\newcommand{\repoSql}{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/sql}
+\newcommand{\linkJanela}[1]{\hfill\href[pdfnewwindow=true]{#1}{\sffamily\scriptsize\bfseries\color{azulMedio}\faGithub\ Abrir no GitHub\,\faExternalLinkAlt}}
 \capaRoteiro{\faDatabase}{Meu primeiro CRUD com MariaDB}{Parte 1 — Da teoria de banco de dados para um cadastro que funciona}
   {\chip{\faServer}{Flask + MariaDB}\hspace{4pt}
    \chip{\faCode}{CRUD completo}\hspace{4pt}
@@ -100,7 +102,7 @@ uma conta \texttt{progweb2} que \textbf{só pode} fazer SELECT, INSERT, UPDATE e
 DELETE: é essa conta que a API vai usar. A senha do exemplo é didática, de uso local.
 \manterJunto{15}
 \tcbinputlisting{janela,listing file={sql/00-preparar-banco.sql},
-title={\pontosJanela\detokenize{sql/00-preparar-banco.sql}},listing options={style=txt}}
+title={\pontosJanela\detokenize{sql/00-preparar-banco.sql}\linkJanela{\repoSql/00-preparar-banco.sql}},listing options={style=txt}}
 
 \passo{3}{Criar a tabela de categorias}
 Selecione o banco \texttt{progweb2\_mariadb}, abra a aba \textbf{SQL} e execute o arquivo abaixo.
@@ -108,7 +110,7 @@ Selecione o banco \texttt{progweb2\_mariadb}, abra a aba \textbf{SQL} e execute 
 \texttt{NOT NULL} exige um valor e \texttt{UNIQUE} impede nomes repetidos.
 \manterJunto{7}
 \tcbinputlisting{janela,listing file={sql/01-categorias.sql},
-title={\pontosJanela\detokenize{sql/01-categorias.sql}},listing options={style=txt}}
+title={\pontosJanela\detokenize{sql/01-categorias.sql}\linkJanela{\repoSql/01-categorias.sql}},listing options={style=txt}}
 
 \begin{boxTeste}[Checkpoint: estrutura pronta]
 Execute \texttt{SELECT id, nome FROM categorias;}. A consulta deve funcionar e
@@ -158,7 +160,7 @@ mas aparece normalmente no VS Code.
 \textbf{\path{db.py}} lê o \texttt{.env} e abre a conexão com o MariaDB.
 \manterJunto{24}
 \tcbinputlisting{janela,listing file={parte-1/backend/db.py},
-title={\pontosJanela\detokenize{backend/db.py}},listing options={style=py}}
+title={\pontosJanela\detokenize{backend/db.py}\linkJanela{\repoParteUm/backend/db.py}},listing options={style=py}}
 
 \begin{conceito}{Conexão, cursor e transação}
 \texttt{connect()} abre uma conexão. O cursor executa SQL e lê resultados;
@@ -207,7 +209,7 @@ atualizada sempre que criar ou mudar uma rota.
 
 Leia o código nesta ordem: tratamento de erros, status, validação, GET, POST, PUT e DELETE.
 \tcbinputlisting{janela,listing file={parte-1/backend/app.py},
-title={\pontosJanela\detokenize{backend/app.py}},listing options={style=py}}
+title={\pontosJanela\detokenize{backend/app.py}\linkJanela{\repoParteUm/backend/app.py}},listing options={style=py}}
 
 \begin{conceito}{Dois detalhes do SQL na API}
 \textbf{Nunca concatene valores do formulário no SQL.} Os marcadores \texttt{\%s}
@@ -239,7 +241,7 @@ Abra o \texttt{.env} no VS Code: se você usou o script do passo 2 sem alteraç�
 os valores já estão corretos.
 \manterJunto{6}
 \tcbinputlisting{janela,listing file={parte-1/backend/.env.example},
-title={\pontosJanela\detokenize{backend/.env — criado a partir do .env.example}},listing options={style=txt}}
+title={\pontosJanela\detokenize{backend/.env — criado a partir do .env.example}\linkJanela{\repoParteUm/backend/.env.example}},listing options={style=txt}}
 
 \begin{atencao}{O \texttt{.env} fica só no seu computador}
 Ele guarda a senha do banco e já está no \texttt{.gitignore}: nunca o envie ao GitHub.
@@ -350,31 +352,31 @@ Leia os arquivos na ordem em que um dado chega à tela: página, utilitário, se
 \textbf{\path{index.html}}: o ID oculto do formulário distingue cadastro de
 edição. O Bootstrap vem por CDN e o JavaScript é carregado com \texttt{type="module"}.
 \tcbinputlisting{janela,listing file={parte-1/frontend/index.html},
-title={\pontosJanela\detokenize{frontend/index.html}},listing options={style=html}}
+title={\pontosJanela\detokenize{frontend/index.html}\linkJanela{\repoParteUm/frontend/index.html}},listing options={style=html}}
 
 \textbf{\path{js/utils/formatters.js}}: escapa o nome para que ele apareça como
 texto, mesmo se contiver sinais de HTML.
 \manterJunto{6}
 \tcbinputlisting{janela,listing file={parte-1/frontend/js/utils/formatters.js},
-title={\pontosJanela\detokenize{js/utils/formatters.js}},listing options={style=js}}
+title={\pontosJanela\detokenize{js/utils/formatters.js}\linkJanela{\repoParteUm/frontend/js/utils/formatters.js}},listing options={style=js}}
 
 \textbf{\path{js/services/categoriaService.js}}: faz as chamadas HTTP. Fetch não
 trata 404, 409 ou 503 como exceção, por isso o código verifica \texttt{resposta.ok}.
 A resposta 204 não tem corpo, então não chamamos \texttt{json()} nesse caso.
 \manterJunto{34}
 \tcbinputlisting{janela,listing file={parte-1/frontend/js/services/categoriaService.js},
-title={\pontosJanela\detokenize{js/services/categoriaService.js}},listing options={style=js}}
+title={\pontosJanela\detokenize{js/services/categoriaService.js}\linkJanela{\repoParteUm/frontend/js/services/categoriaService.js}},listing options={style=js}}
 
 \textbf{\path{js/views/categoriaView.js}}: monta a tabela e as mensagens. Cada
 botão guarda o ID em \texttt{data-id}.
 \manterJunto{21}
 \tcbinputlisting{janela,listing file={parte-1/frontend/js/views/categoriaView.js},
-title={\pontosJanela\detokenize{js/views/categoriaView.js}},listing options={style=js}}
+title={\pontosJanela\detokenize{js/views/categoriaView.js}\linkJanela{\repoParteUm/frontend/js/views/categoriaView.js}},listing options={style=js}}
 
 \textbf{\path{js/main.js}}: conecta os eventos. Preenche o formulário na edição,
 pede confirmação na exclusão e só anuncia sucesso depois que a API confirma.
 \tcbinputlisting{janela,listing file={parte-1/frontend/js/main.js},
-title={\pontosJanela\detokenize{js/main.js}},listing options={style=js}}
+title={\pontosJanela\detokenize{js/main.js}\linkJanela{\repoParteUm/frontend/js/main.js}},listing options={style=js}}
 
 \section{Abrir a tela e comprovar o CRUD}\label{sec:testes}
 \passo{9}{Abrir um segundo terminal e servir o frontend}

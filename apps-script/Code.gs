@@ -181,14 +181,14 @@ function instalar() {
 
     var estudantes = [
       ['1', '202510706080', 'Antonio Duarte de Avila Neto', 'Sem equipe definida', 'antonioduarte1991@hotmail.com', 'true'],
-      ['2', '202510704356', 'Arthur Bressan Silva', 'Sem equipe definida', 'arthurbressan789@gmail.com', 'true'],
+      ['2', '202510704356', 'Arthur Bressan Silva', 'Sem equipe definida', 'arthurbressan789@gmail.com', 'false'],
       ['3', '202510704359', 'Bernardo Luz da Silva', 'Sem equipe definida', 'bernardinholuz@gmail.com', 'true'],
       ['4', '202510704126', 'Caio Siega Larroque', 'Sem equipe definida', 'caio1611sl@gmail.com', 'true'],
       ['5', '202510704365', 'Felipe Machado da Silveira', 'Sem equipe definida', 'felipems3004@gmail.com', 'true'],
-      ['6', '202510704131', 'Gustavo Freitas Lima', 'Sem equipe definida', 'sinarasurfvilla@hotmail.com', 'true'],
-      ['7', '202510705413', 'Henrique de Souza Figueredo', 'Sem equipe definida', 'figueredosouzahenrique@gmail.com', 'true'],
+      ['6', '202510704131', 'Gustavo Freitas Lima', 'Sem equipe definida', 'sinarasurfvilla@hotmail.com', 'false'],
+      ['7', '202510705413', 'Henrique de Souza Figueredo', 'Sem equipe definida', 'figueredosouzahenrique@gmail.com', 'false'],
       ['8', '202510706851', 'Henrique Marcondes de Medeiros', 'Sem equipe definida', 'henrique.marcondes@outlook.com', 'true'],
-      ['9', '202510704132', 'Igor Goncalves Pinheiro', 'Sem equipe definida', 'igorgoncalvesp20@gmail.com', 'true'],
+      ['9', '202510704132', 'Igor Goncalves Pinheiro', 'Sem equipe definida', 'igorgoncalvesp20@gmail.com', 'false'],
       ['10', '202510704367', 'Igor Strauch Perrot', 'Sem equipe definida', 'igorperrot006@gmail.com', 'true'],
       ['11', '202510704139', 'Jhulia Vitoria Adao dos Santos', 'Sem equipe definida', 'jhuliavitoria226@gmail.com', 'true'],
       ['12', '202510704146', 'Julia Melo Fonseca', 'Sem equipe definida', 'mfjulia07@gmail.com', 'true'],
@@ -201,7 +201,7 @@ function instalar() {
       ['19', '202523204395', 'Sabrina Moro Villela Pacheco', 'Sem equipe definida', 'sabrinap@ifsc.edu.br', 'true'],
       ['20', '202510706162', 'Samuel da Silveira Dick', 'Sem equipe definida', 'samuka.silveira@gmail.com', 'true'],
       ['21', '202510704353', 'Valentim Aita do Nascimento', 'Sem equipe definida', 'valentim.2018307217@aluno.iffar.edu.br', 'true'],
-      ['22', '202510704379', 'Victor Fioravante Xavier', 'Sem equipe definida', 'victor.f2006@aluno.ifsc.edu.br', 'true'],
+      ['22', '202510704379', 'Victor Fioravante Xavier', 'Sem equipe definida', 'victor.f2006@aluno.ifsc.edu.br', 'false'],
       ['23', '202510704380', 'Victor Sirigu Hasegawa', 'Sem equipe definida', 'victor.sirigu@gmail.com', 'true'],
       ['24', '202510704355', 'Yan Martins Ody', 'Sem equipe definida', 'yanescoteiro@gmail.com', 'true']
     ];
@@ -217,6 +217,9 @@ function instalar() {
     abaCandidaturas.appendRow(['data_hora', 'frente_id', 'frente_titulo', 'aluno_id', 'aluno_nome', 'matricula', 'email', 'link_entrega']);
     formatarCabecalho(abaCandidaturas, '#10b981');
   }
+
+  // 7. Abas Privadas do Sistema Avaliativo (Padrão PI-II — nunca expostas no doGet público)
+  garantirAbasAvaliacaoPrivadas_(ss);
 
   Logger.log('Instalação concluída com sucesso! Planilha: ' + ss.getUrl());
   return ss.getUrl();
@@ -253,18 +256,18 @@ function doGet(e) {
     var votos = lerAbaComoObjetos(ss.getSheetByName('Votos_SNCT'));
     var oficinas = lerAbaComoObjetos(ss.getSheetByName('Oficinas_Opcoes'));
     var demandas = lerDemandasPublicas_(ss);
-    var avaliacoes = lerAbaComoObjetos(ss.getSheetByName('Avaliacoes'));
-    var estudantes = lerAbaComoObjetos(ss.getSheetByName('Estudantes'));
     var abaCand = ss.getSheetByName('Candidaturas_SNCT');
     var candidaturas = abaCand ? lerAbaComoObjetos(abaCand) : [];
 
+    // Privacidade (Padrão PI-II): notas, observações, entregas individuais e e-mails
+    // NUNCA saem no doGet público — são servidos apenas via doPost autenticado com idToken Google.
     return jsonResponse({
       ok: true,
       votos: votos,
       oficinas: oficinas,
       demandas: demandas,
-      avaliacoes: avaliacoes,
-      estudantes: estudantes,
+      avaliacoes: [],
+      estudantes: [],
       candidaturas: candidaturas,
       atualizado_em: new Date().toISOString()
     });
@@ -286,6 +289,62 @@ function doPost(e) {
     if (!ss) {
       instalar();
       ss = obterPlanilha();
+    }
+
+    // ------------------------------------------------------------------
+    // 0. SISTEMA AVALIATIVO PRIVADO (AUTENTICADO VIA idToken GOOGLE — PADRÃO PI-II)
+    // ------------------------------------------------------------------
+    if (acao === 'avaliacao_painel') {
+      var uDocPainel = autenticarGoogle_(req.idToken);
+      exigirDocente_(uDocPainel);
+      return jsonResponse(montarPainelAvaliacaoDocente_(ss));
+    }
+
+    if (acao === 'minhas_avaliacoes') {
+      var uAluno = autenticarGoogle_(req.idToken);
+      return jsonResponse(montarMinhasAvaliacoes_(ss, uAluno));
+    }
+
+    if (acao === 'salvar_entrega_roteiro') {
+      var uDocEnt = autenticarGoogle_(req.idToken);
+      exigirDocente_(uDocEnt);
+      return jsonResponse(salvarEntregaRoteiroPrivada_(ss, uDocEnt, req));
+    }
+
+    if (acao === 'importar_entregas_lote') {
+      var uDocLote = autenticarGoogle_(req.idToken);
+      exigirDocente_(uDocLote);
+      return jsonResponse(importarEntregasLotePrivada_(ss, uDocLote, req));
+    }
+
+    if (acao === 'salvar_nota_instrumento') {
+      var uDocNota = autenticarGoogle_(req.idToken);
+      exigirDocente_(uDocNota);
+      return jsonResponse(salvarNotaInstrumentoPrivada_(ss, uDocNota, req));
+    }
+
+    if (acao === 'salvar_pesos_avaliacao') {
+      var uDocPesos = autenticarGoogle_(req.idToken);
+      exigirDocente_(uDocPesos);
+      return jsonResponse(salvarPesosAvaliacaoPrivada_(ss, uDocPesos, req));
+    }
+
+    if (acao === 'publicar_avaliacoes') {
+      var uDocPub = autenticarGoogle_(req.idToken);
+      exigirDocente_(uDocPub);
+      return jsonResponse(publicarAvaliacoesPrivada_(ss, uDocPub, req));
+    }
+
+    if (acao === 'salvar_alunos_avaliacao') {
+      var uDocAl = autenticarGoogle_(req.idToken);
+      exigirDocente_(uDocAl);
+      return jsonResponse(salvarAlunosAvaliacaoPrivada_(ss, uDocAl, req));
+    }
+
+    if (acao === 'notificar_avaliacao_individual') {
+      var uDocNotif = autenticarGoogle_(req.idToken);
+      exigirDocente_(uDocNotif);
+      return jsonResponse(notificarAvaliacaoIndividualPrivada_(ss, uDocNotif, req));
     }
 
     // ------------------------------------------------------------------
@@ -1657,4 +1716,568 @@ function seguro_(v, max) {
 function jsonResponse(data) {
   return ContentService.createTextOutput(JSON.stringify(data))
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+// ============================================================================
+// SISTEMA AVALIATIVO PRIVADO (AUTENTICAÇÃO GOOGLE OAUTH2 + ABAS PRIVADAS PI-II)
+// ============================================================================
+
+var CAB_AVAL_CONFIG = ['chave', 'valor'];
+var CAB_AVAL_ENTREGAS = ['chave', 'aluno_id', 'roteiro_id', 'status', 'link', 'data_entrega', 'observacao', 'nota', 'atualizado_em', 'docente'];
+var CAB_AVAL_NOTAS = ['chave', 'aluno_id', 'instrumento', 'nota', 'observacao', 'dimensoes_json', 'atualizado_em', 'docente'];
+var CAB_AVAL_HIST = ['data_hora', 'docente', 'item', 'alvo', 'anterior', 'novo'];
+
+var PESOS_AVAL_PADRAO = { A1: 20, A2: 20, A3: 35, A4: 25 };
+var ROTEIROS_AVAL_PADRAO = [
+  { id: 'R01', codigo: 'Roteiro 01', curto: 'R01', titulo: 'HTML5, CSS3 & Bootstrap 5', prazo: '', peso: 1, ativo: true, publicado: false },
+  { id: 'R02', codigo: 'Roteiro 02', curto: 'R02', titulo: 'JavaScript Interativo & DOM', prazo: '', peso: 1, ativo: true, publicado: false },
+  { id: 'R03', codigo: 'Roteiro 03 (Ativ. 1)', curto: 'R03 · Ativ. 1', titulo: 'Calculadora de Pedidos (Atividade 1 SIGAA)', prazo: '2026-10-01', peso: 2, ativo: true, publicado: false },
+  { id: 'R04', codigo: 'Roteiro 04', curto: 'R04', titulo: 'Vitrine Comunitária & ES6 Modules', prazo: '', peso: 1, ativo: true, publicado: false },
+  { id: 'R05', codigo: 'Roteiro 05', curto: 'R05', titulo: 'Fetch API & Flask SQLite', prazo: '', peso: 2, ativo: true, publicado: false },
+  { id: 'R06', codigo: 'Roteiro 06', curto: 'R06', titulo: 'CRUD com MariaDB & Vitrine', prazo: '', peso: 2, ativo: true, publicado: false }
+];
+
+function autenticarGoogle_(idToken) {
+  if (!idToken || typeof idToken !== 'string') {
+    throw new Error('Faça login com sua conta Google para continuar.');
+  }
+  var cache = CacheService.getScriptCache();
+  var digest = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, idToken)).slice(0, 40);
+  var chave = 'pw2_tok_' + digest;
+  var info = null;
+  var emCache = cache.get(chave);
+  if (emCache) {
+    info = JSON.parse(emCache);
+  } else {
+    var resp = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken), { muteHttpExceptions: true });
+    if (resp.getResponseCode() !== 200) {
+      throw new Error('Sessão Google inválida ou expirada. Faça login novamente.');
+    }
+    info = JSON.parse(resp.getContentText());
+    if (info.aud !== CONFIG.GOOGLE_CLIENT_ID) {
+      throw new Error('Token Google emitido para outro aplicativo.');
+    }
+    if (info.iss !== 'accounts.google.com' && info.iss !== 'https://accounts.google.com') {
+      throw new Error('Emissor de autenticação inválido.');
+    }
+    if (String(info.email_verified) !== 'true') {
+      throw new Error('E-mail da conta Google não verificado.');
+    }
+    cache.put(chave, JSON.stringify({ email: info.email, name: info.name, exp: info.exp }), 300);
+  }
+  if (Number(info.exp) * 1000 < Date.now()) {
+    throw new Error('Sessão Google expirada. Faça login novamente.');
+  }
+  var email = String(info.email || '').toLowerCase().trim();
+  var ehDoc = CONFIG.DOCENTES.map(function (e) { return String(e).toLowerCase().trim(); }).indexOf(email) >= 0;
+  return {
+    email: email,
+    nome: String(info.name || email.split('@')[0]),
+    papel: ehDoc ? 'docente' : 'aluno'
+  };
+}
+
+function exigirDocente_(usuario) {
+  if (!usuario || usuario.papel !== 'docente') {
+    throw new Error('Acesso restrito ao docente da disciplina.');
+  }
+}
+
+function garantirAbasAvaliacaoPrivadas_(ss) {
+  var abas = [
+    { nome: 'Aval_Config', cab: CAB_AVAL_CONFIG, cor: '#1e3a8a' },
+    { nome: 'Aval_Entregas', cab: CAB_AVAL_ENTREGAS, cor: '#0f766e' },
+    { nome: 'Aval_Notas', cab: CAB_AVAL_NOTAS, cor: '#047857' },
+    { nome: 'Aval_Historico', cab: CAB_AVAL_HIST, cor: '#475569' }
+  ];
+  abas.forEach(function (spec) {
+    var aba = obterOuCriarAba(ss, spec.nome);
+    if (aba.getLastRow() === 0) {
+      aba.getRange(1, 1, 1, spec.cab.length).setValues([spec.cab]);
+      formatarCabecalho(aba, spec.cor);
+    }
+  });
+}
+
+function lerConfigAval_(ss) {
+  garantirAbasAvaliacaoPrivadas_(ss);
+  var linhas = lerAbaComoObjetos(ss.getSheetByName('Aval_Config'));
+  var map = {};
+  linhas.forEach(function (l) { if (l.chave) map[String(l.chave)] = String(l.valor || ''); });
+
+  var pesos = {
+    A1: map.peso_A1 !== undefined && map.peso_A1 !== '' ? Number(map.peso_A1) : PESOS_AVAL_PADRAO.A1,
+    A2: map.peso_A2 !== undefined && map.peso_A2 !== '' ? Number(map.peso_A2) : PESOS_AVAL_PADRAO.A2,
+    A3: map.peso_A3 !== undefined && map.peso_A3 !== '' ? Number(map.peso_A3) : PESOS_AVAL_PADRAO.A3,
+    A4: map.peso_A4 !== undefined && map.peso_A4 !== '' ? Number(map.peso_A4) : PESOS_AVAL_PADRAO.A4
+  };
+
+  var roteiros = ROTEIROS_AVAL_PADRAO.map(function (r) { return JSON.parse(JSON.stringify(r)); });
+  if (map.roteiros_json) {
+    try {
+      var parsed = JSON.parse(map.roteiros_json);
+      if (Array.isArray(parsed) && parsed.length) roteiros = parsed;
+    } catch (e) {}
+  }
+
+  var publicacao = {
+    A1: map.pub_A1 === 'sim',
+    A2: map.pub_A2 === 'sim',
+    A3: map.pub_A3 === 'sim',
+    A4: map.pub_A4 === 'sim',
+    final: map.pub_final === 'sim'
+  };
+
+  return { pesos: pesos, roteiros: roteiros, publicacao: publicacao };
+}
+
+function gravarConfigAval_(ss, chave, valor) {
+  garantirAbasAvaliacaoPrivadas_(ss);
+  var aba = ss.getSheetByName('Aval_Config');
+  var dados = aba.getDataRange().getValues();
+  for (var i = 1; i < dados.length; i++) {
+    if (String(dados[i][0]) === String(chave)) {
+      aba.getRange(i + 1, 2).setValue(String(valor));
+      return;
+    }
+  }
+  aba.appendRow([String(chave), String(valor)]);
+}
+
+function registrarHistAval_(ss, usuario, item, alvo, anterior, novo) {
+  garantirAbasAvaliacaoPrivadas_(ss);
+  var aba = ss.getSheetByName('Aval_Historico');
+  aba.appendRow([
+    new Date().toISOString(),
+    seguro_(usuario.nome || usuario.email, 100),
+    seguro_(item, 120),
+    seguro_(alvo, 120),
+    seguro_(anterior, 200),
+    seguro_(novo, 200)
+  ]);
+}
+
+function lerAlunosPrivados_(ss) {
+  var aba = ss.getSheetByName('Estudantes');
+  if (!aba || aba.getLastRow() < 2) return [];
+  var inativosPadrao = ['2', '6', '7', '9', '22'];
+  return lerAbaComoObjetos(aba).map(function (a) {
+    var id = String(a.id || '').trim();
+    var rawAtivo = String(a.ativo === undefined ? '' : a.ativo).toLowerCase().trim();
+    var ativo = rawAtivo === '' ? (inativosPadrao.indexOf(id) < 0) : (rawAtivo !== 'false' && rawAtivo !== 'nao');
+    return {
+      id: id,
+      matricula: String(a.matricula || '').trim(),
+      nome: String(a.nome || '').trim(),
+      equipe: String(a.equipe || 'Sem equipe definida').trim(),
+      email: String(a.email || '').toLowerCase().trim(),
+      ativo: ativo
+    };
+  }).filter(function (a) { return a.id && a.nome; });
+}
+
+function lerEntregasPrivadas_(ss) {
+  garantirAbasAvaliacaoPrivadas_(ss);
+  return lerAbaComoObjetos(ss.getSheetByName('Aval_Entregas')).map(function (e) {
+    return {
+      chave: String(e.chave || ''),
+      alunoId: String(e.aluno_id || ''),
+      roteiroId: String(e.roteiro_id || ''),
+      status: String(e.status || ''),
+      link: String(e.link || ''),
+      data: formatarDataIso_(e.data_entrega),
+      observacao: String(e.observacao || ''),
+      nota: e.nota === '' || e.nota === null || e.nota === undefined ? null : Number(String(e.nota).replace(',', '.')),
+      atualizadoEm: String(e.atualizado_em || ''),
+      docente: String(e.docente || '')
+    };
+  }).filter(function (e) { return e.alunoId && e.roteiroId; });
+}
+
+function lerNotasPrivadas_(ss) {
+  garantirAbasAvaliacaoPrivadas_(ss);
+  return lerAbaComoObjetos(ss.getSheetByName('Aval_Notas')).map(function (n) {
+    var dims = null;
+    if (n.dimensoes_json) {
+      try { dims = JSON.parse(String(n.dimensoes_json)); } catch (e) { dims = null; }
+    }
+    return {
+      chave: String(n.chave || ''),
+      alunoId: String(n.aluno_id || ''),
+      instrumento: String(n.instrumento || ''),
+      nota: n.nota === '' || n.nota === null || n.nota === undefined ? null : Number(String(n.nota).replace(',', '.')),
+      observacao: String(n.observacao || ''),
+      dimensoes: dims,
+      atualizadoEm: String(n.atualizado_em || ''),
+      docente: String(n.docente || '')
+    };
+  }).filter(function (n) { return n.alunoId && n.instrumento; });
+}
+
+function lerHistoricoPrivado_(ss) {
+  garantirAbasAvaliacaoPrivadas_(ss);
+  var linhas = lerAbaComoObjetos(ss.getSheetByName('Aval_Historico')).map(function (h) {
+    return {
+      data: String(h.data_hora || ''),
+      docente: String(h.docente || ''),
+      item: String(h.item || ''),
+      alvo: String(h.alvo || ''),
+      de: String(h.anterior || ''),
+      para: String(h.novo || '')
+    };
+  });
+  return linhas.reverse().slice(0, 80);
+}
+
+function montarPainelAvaliacaoDocente_(ss) {
+  var cfg = lerConfigAval_(ss);
+  return {
+    ok: true,
+    avaliacao: {
+      pesos: cfg.pesos,
+      roteiros: cfg.roteiros,
+      publicacao: cfg.publicacao,
+      entregas: lerEntregasPrivadas_(ss),
+      notas: lerNotasPrivadas_(ss),
+      alunos: lerAlunosPrivados_(ss),
+      historico: lerHistoricoPrivado_(ss)
+    }
+  };
+}
+
+function numAval_(v) {
+  if (v === null || v === undefined) return null;
+  var s = String(v).trim().replace(',', '.');
+  if (!s) return null;
+  var n = Number(s);
+  if (isNaN(n)) return null;
+  return Math.max(0, Math.min(10, Math.round((n + 1e-9) * 100) / 100));
+}
+
+function arred1Aval_(n) {
+  return n === null || n === undefined || isNaN(n) ? null : Math.round((Number(n) + 1e-9) * 10) / 10;
+}
+
+function montarMinhasAvaliacoes_(ss, usuario) {
+  var cfg = lerConfigAval_(ss);
+  var alunos = lerAlunosPrivados_(ss);
+  var aluno = null;
+  for (var i = 0; i < alunos.length; i++) {
+    if (alunos[i].email && alunos[i].email === usuario.email) {
+      aluno = alunos[i];
+      break;
+    }
+  }
+  if (!aluno) {
+    return { ok: true, minhas: { vinculado: false } };
+  }
+
+  var entregas = lerEntregasPrivadas_(ss);
+  var notas = lerNotasPrivadas_(ss);
+  var entMap = {};
+  entregas.forEach(function (e) { if (e.alunoId === aluno.id) entMap[e.roteiroId] = e; });
+  var notaMap = {};
+  notas.forEach(function (n) { if (n.alunoId === aluno.id) notaMap[n.instrumento] = n; });
+
+  var somaPesoRot = 0, somaNotaRot = 0;
+  var entregasAluno = cfg.roteiros.filter(function (r) { return r.ativo !== false; }).map(function (r) {
+    var ent = entMap[r.id] || null;
+    var notaNum = ent ? numAval_(ent.nota) : null;
+    if (notaNum !== null && Number(r.peso) > 0) {
+      somaPesoRot += Number(r.peso);
+      somaNotaRot += Number(r.peso) * notaNum;
+    }
+    return {
+      roteiroId: r.id,
+      codigo: r.codigo,
+      titulo: r.titulo,
+      prazo: r.prazo || '',
+      peso: r.peso,
+      publicado: Boolean(r.publicado),
+      status: ent ? ent.status : '',
+      link: ent ? ent.link : '',
+      data: ent ? ent.data : '',
+      observacao: r.publicado && ent ? ent.observacao : '',
+      nota: r.publicado ? notaNum : null
+    };
+  });
+
+  var a4Manual = notaMap.A4 ? numAval_(notaMap.A4.nota) : null;
+  var valores = {
+    A1: notaMap.A1 ? numAval_(notaMap.A1.nota) : null,
+    A2: notaMap.A2 ? numAval_(notaMap.A2.nota) : null,
+    A3: notaMap.A3 ? numAval_(notaMap.A3.nota) : null,
+    A4: a4Manual !== null ? a4Manual : (somaPesoRot > 0 ? arred1Aval_(somaNotaRot / somaPesoRot) : null)
+  };
+
+  var instrumentos = ['A1', 'A2', 'A3', 'A4'].map(function (k) {
+    var pub = Boolean(cfg.publicacao[k]);
+    return {
+      id: k,
+      peso: cfg.pesos[k],
+      publicado: pub,
+      nota: pub ? valores[k] : null,
+      observacao: pub && notaMap[k] ? notaMap[k].observacao : ''
+    };
+  });
+
+  var finalObj = null;
+  if (cfg.publicacao.final) {
+    var pesoUsado = 0, soma = 0, faltando = [];
+    ['A1', 'A2', 'A3', 'A4'].forEach(function (k) {
+      var pk = Number(cfg.pesos[k]) || 0;
+      if (pk <= 0) return;
+      if (valores[k] === null) { faltando.push(k); return; }
+      pesoUsado += pk;
+      soma += pk * valores[k];
+    });
+    var mf = pesoUsado > 0 ? arred1Aval_(soma / pesoUsado) : null;
+    finalObj = {
+      mediaFinal: mf,
+      parcial: mf !== null && faltando.length > 0,
+      situacao: mf === null ? 'sem_nota' : (mf >= 6 ? 'aprovado' : 'recuperacao'),
+      faltando: faltando
+    };
+  }
+
+  return {
+    ok: true,
+    minhas: {
+      vinculado: true,
+      aluno: { id: aluno.id, nome: aluno.nome, matricula: aluno.matricula, ativo: aluno.ativo },
+      pesos: cfg.pesos,
+      entregas: entregasAluno,
+      instrumentos: instrumentos,
+      finalPublicado: Boolean(cfg.publicacao.final),
+      final: finalObj
+    }
+  };
+}
+
+function gravarUmaEntrega_(ss, usuario, item) {
+  var aba = ss.getSheetByName('Aval_Entregas');
+  var alunoId = String(item.alunoId || '').trim();
+  var roteiroId = String(item.roteiroId || '').trim();
+  if (!alunoId || !roteiroId) throw new Error('Informe alunoId e roteiroId.');
+
+  var status = String(item.status || '').trim();
+  var link = seguro_(item.link || '', 500);
+  if (link && !/^https?:\/\/[^\s<>"']+$/i.test(link)) {
+    throw new Error('Link inválido para entrega (' + roteiroId + '). Use https://...');
+  }
+  var dataEntrega = formatarDataIso_(item.data || '');
+  var obs = seguro_(item.observacao || '', 600);
+  var notaNum = numAval_(item.nota);
+  var notaStr = notaNum === null ? '' : String(notaNum);
+  var chave = roteiroId + '|' + alunoId;
+  var agora = new Date().toISOString();
+  var docenteNome = seguro_(usuario.nome || usuario.email, 80);
+
+  var dados = aba.getDataRange().getValues();
+  var linhaIdx = -1;
+  var antes = '';
+  for (var i = 1; i < dados.length; i++) {
+    if (String(dados[i][0]) === chave) {
+      linhaIdx = i + 1;
+      antes = String(dados[i][3] || 'em aberto') + (dados[i][7] !== '' ? ' (' + dados[i][7] + ')' : '');
+      break;
+    }
+  }
+  var linha = [chave, alunoId, roteiroId, status, link, dataEntrega, obs, notaStr, agora, docenteNome];
+  if (linhaIdx > 1) {
+    aba.getRange(linhaIdx, 1, 1, CAB_AVAL_ENTREGAS.length).setValues([linha]);
+  } else {
+    aba.appendRow(linha);
+  }
+  return { antes: antes, novo: (status || 'em aberto') + (notaStr !== '' ? ' (' + notaStr + ')' : '') };
+}
+
+function salvarEntregaRoteiroPrivada_(ss, usuario, req) {
+  garantirAbasAvaliacaoPrivadas_(ss);
+  var trava = LockService.getScriptLock();
+  trava.waitLock(20000);
+  try {
+    var diff = gravarUmaEntrega_(ss, usuario, req);
+    registrarHistAval_(ss, usuario, 'Entrega ' + req.roteiroId, 'Aluno #' + req.alunoId, diff.antes, diff.novo);
+    return montarPainelAvaliacaoDocente_(ss);
+  } finally {
+    trava.releaseLock();
+  }
+}
+
+function importarEntregasLotePrivada_(ss, usuario, req) {
+  garantirAbasAvaliacaoPrivadas_(ss);
+  var lista = req.entregas || [];
+  if (!lista.length) throw new Error('Nenhuma entrega informada no lote.');
+  var trava = LockService.getScriptLock();
+  trava.waitLock(20000);
+  try {
+    lista.forEach(function (item) { gravarUmaEntrega_(ss, usuario, item); });
+    registrarHistAval_(ss, usuario, 'Importação em lote (' + (req.roteiroId || '') + ')', lista.length + ' estudantes', '', lista.length + ' registro(s)');
+    return montarPainelAvaliacaoDocente_(ss);
+  } finally {
+    trava.releaseLock();
+  }
+}
+
+function salvarNotaInstrumentoPrivada_(ss, usuario, req) {
+  garantirAbasAvaliacaoPrivadas_(ss);
+  var alunoId = String(req.alunoId || '').trim();
+  var inst = String(req.instrumento || '').toUpperCase().trim();
+  if (!alunoId || ['A1', 'A2', 'A3', 'A4'].indexOf(inst) < 0) {
+    throw new Error('Instrumento ou estudante inválido.');
+  }
+  var notaNum = numAval_(req.nota);
+  var notaStr = notaNum === null ? '' : String(notaNum);
+  var obs = seguro_(req.observacao || '', 800);
+  var dimsJson = req.dimensoes ? JSON.stringify(req.dimensoes) : '';
+  var chave = inst + '|' + alunoId;
+  var agora = new Date().toISOString();
+  var docenteNome = seguro_(usuario.nome || usuario.email, 80);
+
+  var trava = LockService.getScriptLock();
+  trava.waitLock(20000);
+  try {
+    var aba = ss.getSheetByName('Aval_Notas');
+    var dados = aba.getDataRange().getValues();
+    var linhaIdx = -1;
+    var antes = '—';
+    for (var i = 1; i < dados.length; i++) {
+      if (String(dados[i][0]) === chave) {
+        linhaIdx = i + 1;
+        antes = dados[i][3] !== '' ? String(dados[i][3]) : '—';
+        break;
+      }
+    }
+    var linha = [chave, alunoId, inst, notaStr, obs, dimsJson, agora, docenteNome];
+    if (linhaIdx > 1) {
+      aba.getRange(linhaIdx, 1, 1, CAB_AVAL_NOTAS.length).setValues([linha]);
+    } else {
+      aba.appendRow(linha);
+    }
+    registrarHistAval_(ss, usuario, 'Nota ' + inst, 'Aluno #' + alunoId, antes, notaStr || '—');
+    return montarPainelAvaliacaoDocente_(ss);
+  } finally {
+    trava.releaseLock();
+  }
+}
+
+function salvarPesosAvaliacaoPrivada_(ss, usuario, req) {
+  garantirAbasAvaliacaoPrivadas_(ss);
+  var p = req.pesos || {};
+  var novo = {
+    A1: Number(String(p.A1).replace(',', '.')),
+    A2: Number(String(p.A2).replace(',', '.')),
+    A3: Number(String(p.A3).replace(',', '.')),
+    A4: Number(String(p.A4).replace(',', '.'))
+  };
+  var soma = novo.A1 + novo.A2 + novo.A3 + novo.A4;
+  if (isNaN(soma) || Math.abs(soma - 100) > 0.01) {
+    throw new Error('Os pesos A1–A4 precisam somar 100% (soma atual: ' + soma + '%).');
+  }
+
+  var trava = LockService.getScriptLock();
+  trava.waitLock(20000);
+  try {
+    var antes = lerConfigAval_(ss).pesos;
+    ['A1', 'A2', 'A3', 'A4'].forEach(function (k) { gravarConfigAval_(ss, 'peso_' + k, novo[k]); });
+    if (Array.isArray(req.roteiros) && req.roteiros.length) {
+      gravarConfigAval_(ss, 'roteiros_json', JSON.stringify(req.roteiros));
+    }
+    registrarHistAval_(ss, usuario, 'Pesos & Roteiros', 'Configuração', JSON.stringify(antes), JSON.stringify(novo));
+    return montarPainelAvaliacaoDocente_(ss);
+  } finally {
+    trava.releaseLock();
+  }
+}
+
+function publicarAvaliacoesPrivada_(ss, usuario, req) {
+  garantirAbasAvaliacaoPrivadas_(ss);
+  var tipo = String(req.tipo || '');
+  var alvo = String(req.alvo || '');
+  var publicar = Boolean(req.publicar);
+
+  var trava = LockService.getScriptLock();
+  trava.waitLock(20000);
+  try {
+    if (tipo === 'final') {
+      gravarConfigAval_(ss, 'pub_final', publicar ? 'sim' : 'nao');
+    } else if (tipo === 'instrumento' && ['A1', 'A2', 'A3', 'A4'].indexOf(alvo) >= 0) {
+      gravarConfigAval_(ss, 'pub_' + alvo, publicar ? 'sim' : 'nao');
+    } else if (tipo === 'roteiro') {
+      var cfg = lerConfigAval_(ss);
+      cfg.roteiros.forEach(function (r) {
+        if (r.id === alvo) r.publicado = publicar;
+      });
+      gravarConfigAval_(ss, 'roteiros_json', JSON.stringify(cfg.roteiros));
+    } else {
+      throw new Error('Alvo de publicação inválido.');
+    }
+    registrarHistAval_(ss, usuario, 'Publicação', tipo + ':' + (alvo || 'final'), publicar ? 'rascunho' : 'publicada', publicar ? 'publicada' : 'rascunho');
+    return montarPainelAvaliacaoDocente_(ss);
+  } finally {
+    trava.releaseLock();
+  }
+}
+
+function salvarAlunosAvaliacaoPrivada_(ss, usuario, req) {
+  var lista = req.alunos || [];
+  if (!lista.length) throw new Error('Nenhum estudante informado.');
+  var aba = ss.getSheetByName('Estudantes');
+  if (!aba) throw new Error('Aba Estudantes não encontrada.');
+
+  var trava = LockService.getScriptLock();
+  trava.waitLock(20000);
+  try {
+    var dados = aba.getDataRange().getValues();
+    lista.forEach(function (item) {
+      var idAlvo = String(item.id || '').trim();
+      for (var i = 1; i < dados.length; i++) {
+        if (String(dados[i][0]).trim() === idAlvo) {
+          if (item.nome) aba.getRange(i + 1, 3).setValue(seguro_(item.nome, 120));
+          if (item.equipe) aba.getRange(i + 1, 4).setValue(seguro_(item.equipe, 120));
+          if (item.email !== undefined) aba.getRange(i + 1, 5).setValue(String(item.email || '').toLowerCase().trim());
+          aba.getRange(i + 1, 6).setValue(item.ativo === false ? 'false' : 'true');
+          registrarHistAval_(ss, usuario, 'Estudante', item.nome || ('#' + idAlvo), String(dados[i][5]), item.ativo === false ? 'false' : 'true');
+          break;
+        }
+      }
+    });
+    return montarPainelAvaliacaoDocente_(ss);
+  } finally {
+    trava.releaseLock();
+  }
+}
+
+function notificarAvaliacaoIndividualPrivada_(ss, usuario, req) {
+  var alunos = lerAlunosPrivados_(ss);
+  var aluno = null;
+  for (var i = 0; i < alunos.length; i++) {
+    if (alunos[i].id === String(req.alunoId || '')) { aluno = alunos[i]; break; }
+  }
+  if (!aluno || !aluno.email) {
+    throw new Error('Estudante não encontrado ou sem e-mail cadastrado.');
+  }
+  var assunto = seguro_(req.assunto || '[ProgWeb 2] Atualização de Avaliações', 180);
+  var mensagem = String(req.mensagem || '').trim();
+  if (!mensagem) throw new Error('Informe a mensagem.');
+
+  var html = '<div style="font-family:Inter,Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;">' +
+    '<div style="background:#059669;color:#fff;padding:18px 22px;">' +
+    '<h2 style="margin:0;font-size:18px;">Programação para a Internet 2 • IFSC Garopaba</h2>' +
+    '<p style="margin:4px 0 0;font-size:13px;opacity:0.9;">Devolutiva Individual de Avaliações &amp; Entregas</p>' +
+    '</div>' +
+    '<div style="padding:20px 22px;color:#0f172a;font-size:14px;line-height:1.6;white-space:pre-line;">' +
+    mensagem.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') +
+    '</div>' +
+    '<div style="padding:12px 22px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:12px;color:#475569;">' +
+    'Acesse o portal: <a href="' + CONFIG.DASHBOARD_URL + '">' + CONFIG.DASHBOARD_URL + '</a>' +
+    '</div></div>';
+
+  GmailApp.sendEmail(aluno.email, assunto, mensagem, {
+    htmlBody: html,
+    name: CONFIG.NOME_REMETENTE
+  });
+  registrarHistAval_(ss, usuario, 'E-mail individual', aluno.nome, '', assunto);
+  return { ok: true, enviadoPara: aluno.email };
 }

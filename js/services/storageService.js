@@ -14,6 +14,7 @@ import {
   STORAGE_KEY_DEMANDAS_SNCT,
   DEMANDAS_INICIAIS,
   ESTUDANTES_PADRAO,
+  IDS_ESTUDANTES_INATIVOS_SIGAA,
   OFICINAS_PADRAO_SNCT,
   DEMANDAS_PADRAO_SNCT
 } from "../config/constants.js";
@@ -170,6 +171,16 @@ export function carregarAlunos() {
     if (parsed.length === 12 || (parsed.length > 0 && parsed[0].nome === "Lucas Silva")) {
       salvarAlunos(ESTUDANTES_PADRAO);
       return JSON.parse(JSON.stringify(ESTUDANTES_PADRAO));
+    }
+    const migradoSigaa19 = localStorage.getItem('progweb2_sigaa_19_migrated_v1');
+    if (!migradoSigaa19 && Array.isArray(parsed)) {
+      parsed.forEach(a => {
+        if (IDS_ESTUDANTES_INATIVOS_SIGAA.includes(String(a.id))) {
+          a.ativo = false;
+        }
+      });
+      salvarAlunos(parsed);
+      localStorage.setItem('progweb2_sigaa_19_migrated_v1', 'true');
     }
     return parsed;
   } catch (e) {

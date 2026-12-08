@@ -4,6 +4,59 @@
  */
 
 import { showToast } from "../utils/toast.js";
+import { obterIdTokenGoogle } from "./authService.js";
+
+function obterTokenSessaoAtual() {
+  const token = obterIdTokenGoogle();
+  if (token) return token;
+  try {
+    const raw = localStorage.getItem('progweb2_google_session_v1');
+    if (!raw) return '';
+    const s = JSON.parse(raw);
+    if (!s || !s.idToken) return '';
+    if (s.tokenExp && Number(s.tokenExp) * 1000 < Date.now() + 15000) return '';
+    return String(s.idToken);
+  } catch (_) {
+    return '';
+  }
+}
+
+/**
+ * Executa uma chamada POST estritamente autenticada (com idToken Google) para endpoints
+ * privados (notas, entregas, pesos, fechamento). Nunca envia dados sensíveis via GET nem no-cors.
+ */
+export async function chamarApiAutenticada(acao, payload = {}) {
+  const cfg = (typeof window !== 'undefined' && window.PROGWEB2_CONFIG) ? window.PROGWEB2_CONFIG : null;
+  if (!cfg || !cfg.apiUrl || !cfg.apiUrl.trim()) {
+    throw new Error('URL do Google Apps Script não configurada em progweb2-config.js.');
+  }
+
+  const idToken = payload.idToken || obterTokenSessaoAtual();
+  if (!idToken) {
+    throw new Error('Sessão Google necessária (faça login com sua conta Google no topo do painel).');
+  }
+
+  const resp = await fetch(cfg.apiUrl.trim(), {
+    method: 'POST',
+    mode: 'cors',
+    redirect: 'follow',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ acao, ...payload, idToken })
+  });
+
+  const texto = await resp.text();
+  let json = null;
+  try {
+    json = JSON.parse(texto);
+  } catch (_) {
+    throw new Error('Resposta inválida do Google Apps Script. Verifique se a nova versão do Code.gs foi implantada.');
+  }
+
+  if (!json || json.ok === false) {
+    throw new Error((json && json.erro) || 'Falha ao processar ação autenticada na planilha.');
+  }
+  return json;
+}
 
 /**
  * Executa uma chamada POST para o endpoint unificado do Google Apps Script.
@@ -17,7 +70,10 @@ export async function chamarApiAppsScript(acao, payload = {}) {
 
   const apiUrl = cfg.apiUrl.trim();
   const extraDemanda = (payload && payload.demanda && typeof payload.demanda === 'object') ? payload.demanda : {};
-  const bodyStr = JSON.stringify({ acao, ...extraDemanda, ...payload });
+  const idToken = payload.idToken || obterTokenSessaoAtual();
+  const bodyObj = { acao, ...extraDemanda, ...payload };
+  if (idToken) bodyObj.idToken = idToken;
+  const bodyStr = JSON.stringify(bodyObj);
 
   try {
     const resp = await fetch(apiUrl, {

@@ -1,5 +1,7 @@
 \newcommand{\repoParteDois}{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2}
 \newcommand{\linkComandosDois}{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/comandos-parte-2.md}
+\newcommand{\repoSql}{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/sql}
+\newcommand{\linkJanela}[1]{\hfill\href[pdfnewwindow=true]{#1}{\sffamily\scriptsize\bfseries\color{azulMedio}\faGithub\ Abrir no GitHub\,\faExternalLinkAlt}}
 \capaRoteiro{\faDatabase}{A Vitrine Comunitária no MariaDB}{Parte 2 — Trocar o SQLite pelo MariaDB sem mudar o contrato da API}
   {\chip{\faServer}{Flask + MariaDB}\hspace{4pt}
    \chip{\faCode}{CRUD completo}\hspace{4pt}
@@ -82,7 +84,7 @@ O campo \texttt{categoria} continua sendo texto, como no Roteiro 05.
 \texttt{DECIMAL(10,2)} guarda o preço com exatamente duas casas decimais.
 \manterJunto{12}
 \tcbinputlisting{janela,listing file={sql/02-servicos.sql},
-title={\pontosJanela\detokenize{sql/02-servicos.sql}},listing options={style=txt}}
+title={\pontosJanela\detokenize{sql/02-servicos.sql}\linkJanela{\repoSql/02-servicos.sql}},listing options={style=txt}}
 
 \begin{boxTeste}[Checkpoint: duas tabelas no mesmo banco]
 O banco agora tem \texttt{categorias} (Parte 1) e \texttt{servicos} (Parte 2).
@@ -165,7 +167,7 @@ converte para número. Formatar como ``R\$ 35,50'' é tarefa da view, no fronten
 \textbf{\path{app.py}}: leia nesta ordem: tratamento de erros, status, validação,
 GET, POST, PUT e DELETE.
 \tcbinputlisting{janela,listing file={parte-2/backend/app.py},
-title={\pontosJanela\detokenize{backend/app.py}},listing options={style=py}}
+title={\pontosJanela\detokenize{backend/app.py}\linkJanela{\repoParteDois/backend/app.py}},listing options={style=py}}
 
 \passo{5}{Conferir as bibliotecas e criar o arquivo \texttt{.env}}
 \begin{saida}[Terminal]
@@ -298,32 +300,32 @@ Leia os arquivos na ordem em que um dado chega à tela: serviço, utilitário, v
 LocalStorage saiu; a mensagem de erro da API chega até a tela.
 \manterJunto{34}
 \tcbinputlisting{janela,listing file={parte-2/frontend/js/services/vitrineService.js},
-title={\pontosJanela\detokenize{js/services/vitrineService.js}},listing options={style=js}}
+title={\pontosJanela\detokenize{js/services/vitrineService.js}\linkJanela{\repoParteDois/frontend/js/services/vitrineService.js}},listing options={style=js}}
 
 \textbf{\path{js/utils/formatters.js}}:
 \manterJunto{11}
 \tcbinputlisting{janela,listing file={parte-2/frontend/js/utils/formatters.js},
-title={\pontosJanela\detokenize{js/utils/formatters.js}},listing options={style=js}}
+title={\pontosJanela\detokenize{js/utils/formatters.js}\linkJanela{\repoParteDois/frontend/js/utils/formatters.js}},listing options={style=js}}
 
 \textbf{\path{js/views/vitrineView.js}}:
 \manterJunto{33}
 \tcbinputlisting{janela,listing file={parte-2/frontend/js/views/vitrineView.js},
-title={\pontosJanela\detokenize{js/views/vitrineView.js}},listing options={style=js}}
+title={\pontosJanela\detokenize{js/views/vitrineView.js}\linkJanela{\repoParteDois/frontend/js/views/vitrineView.js}},listing options={style=js}}
 
 \textbf{\path{index.html}}: carrega o CSS e o JavaScript do Bootstrap (o JavaScript é
 necessário para o modal). O formulário tem um parágrafo de erro dentro do modal, para que
 uma recusa da API apareça sem fechar nem apagar o que foi digitado.
 \tcbinputlisting{janela,listing file={parte-2/frontend/index.html},
-title={\pontosJanela\detokenize{frontend/index.html}},listing options={style=html}}
+title={\pontosJanela\detokenize{frontend/index.html}\linkJanela{\repoParteDois/frontend/index.html}},listing options={style=html}}
 
 \textbf{\path{styles.css}}:
 \manterJunto{6}
 \tcbinputlisting{janela,listing file={parte-2/frontend/styles.css},
-title={\pontosJanela\detokenize{frontend/styles.css}},listing options={style=txt}}
+title={\pontosJanela\detokenize{frontend/styles.css}\linkJanela{\repoParteDois/frontend/styles.css}},listing options={style=txt}}
 
 \textbf{\path{js/main.js}}:
 \tcbinputlisting{janela,listing file={parte-2/frontend/js/main.js},
-title={\pontosJanela\detokenize{js/main.js}},listing options={style=js}}
+title={\pontosJanela\detokenize{js/main.js}\linkJanela{\repoParteDois/frontend/js/main.js}},listing options={style=js}}
 
 \section{Abrir a tela e comprovar o CRUD}\label{sec:testes}
 \passo{8}{Abrir o segundo terminal e servir o frontend}
@@ -484,7 +486,7 @@ python3 migrar_sqlite.py vitrine-origem.db
 O script preserva os IDs e grava tudo numa única transação: se um registro falhar, nada é
 importado. Compare a quantidade de registros nos dois bancos e inicie a API de novo.
 \tcbinputlisting{janela,listing file={parte-2/backend/migrar_sqlite.py},
-title={\pontosJanela\detokenize{backend/migrar_sqlite.py}},listing options={style=py}}
+title={\pontosJanela\detokenize{backend/migrar_sqlite.py}\linkJanela{\repoParteDois/backend/migrar_sqlite.py}},listing options={style=py}}
 
 \section*{Referências oficiais}
 \begin{itemize}

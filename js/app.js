@@ -17,6 +17,13 @@ import * as DemandasView from "./views/demandasView.js";
 import { inicializarCronograma, receberAtualizacaoCronograma, atualizarControlesCronograma }
   from "./views/cronogramaView.js?v=20261130_sigaa";
 import { ehRegistroCronograma } from "./services/cronogramaService.js?v=20261130_sigaa";
+import {
+  inicializarSistemaAvaliacao,
+  atualizarAbaAvaliacao,
+  trocarSubAbaAvaliacao,
+  renderizarAbaAvaliacao
+} from "./views/avaliacaoView.js?v=20261208_aval";
+import { gerarTSVSigaa, obterEstadoDocente } from "./services/avaliacaoService.js?v=20261208_aval";
 
 
 // Exportação no namespace window.ProgWeb2
@@ -226,16 +233,18 @@ window.ProgWeb2 = {
       "Equipe 6 — Acessibilidade em Espaços Públicos"
     ];
 
+    const IDS_ESTUDANTES_INATIVOS_SIGAA = ["2", "6", "7", "9", "22"];
+
     const ESTUDANTES_PADRAO = [
       { id: "1", matricula: "202510706080", nome: "Antonio Duarte de Avila Neto", equipe: "Sem equipe definida", email: "antonioduarte1991@hotmail.com", ativo: true },
-      { id: "2", matricula: "202510704356", nome: "Arthur Bressan Silva", equipe: "Sem equipe definida", email: "arthurbressan789@gmail.com", ativo: true },
+      { id: "2", matricula: "202510704356", nome: "Arthur Bressan Silva", equipe: "Sem equipe definida", email: "arthurbressan789@gmail.com", ativo: false },
       { id: "3", matricula: "202510704359", nome: "Bernardo Luz da Silva", equipe: "Sem equipe definida", email: "bernardinholuz@gmail.com", ativo: true },
       { id: "4", matricula: "202510704126", nome: "Caio Siega Larroque", equipe: "Sem equipe definida", email: "caio1611sl@gmail.com", ativo: true },
       { id: "5", matricula: "202510704365", nome: "Felipe Machado da Silveira", equipe: "Sem equipe definida", email: "felipems3004@gmail.com", ativo: true },
-      { id: "6", matricula: "202510704131", nome: "Gustavo Freitas Lima", equipe: "Sem equipe definida", email: "sinarasurfvilla@hotmail.com", ativo: true },
-      { id: "7", matricula: "202510705413", nome: "Henrique de Souza Figueredo", equipe: "Sem equipe definida", email: "figueredosouzahenrique@gmail.com", ativo: true },
+      { id: "6", matricula: "202510704131", nome: "Gustavo Freitas Lima", equipe: "Sem equipe definida", email: "sinarasurfvilla@hotmail.com", ativo: false },
+      { id: "7", matricula: "202510705413", nome: "Henrique de Souza Figueredo", equipe: "Sem equipe definida", email: "figueredosouzahenrique@gmail.com", ativo: false },
       { id: "8", matricula: "202510706851", nome: "Henrique Marcondes de Medeiros", equipe: "Sem equipe definida", email: "henrique.marcondes@outlook.com", ativo: true },
-      { id: "9", matricula: "202510704132", nome: "Igor Goncalves Pinheiro", equipe: "Sem equipe definida", email: "igorgoncalvesp20@gmail.com", ativo: true },
+      { id: "9", matricula: "202510704132", nome: "Igor Goncalves Pinheiro", equipe: "Sem equipe definida", email: "igorgoncalvesp20@gmail.com", ativo: false },
       { id: "10", matricula: "202510704367", nome: "Igor Strauch Perrot", equipe: "Sem equipe definida", email: "igorperrot006@gmail.com", ativo: true },
       { id: "11", matricula: "202510704139", nome: "Jhulia Vitoria Adao dos Santos", equipe: "Sem equipe definida", email: "jhuliavitoria226@gmail.com", ativo: true },
       { id: "12", matricula: "202510704146", nome: "Julia Melo Fonseca", equipe: "Sem equipe definida", email: "mfjulia07@gmail.com", ativo: true },
@@ -248,7 +257,7 @@ window.ProgWeb2 = {
       { id: "19", matricula: "202523204395", nome: "Sabrina Moro Villela Pacheco", equipe: "Sem equipe definida", email: "sabrinap@ifsc.edu.br", ativo: true },
       { id: "20", matricula: "202510706162", nome: "Samuel da Silveira Dick", equipe: "Sem equipe definida", email: "samuka.silveira@gmail.com", ativo: true },
       { id: "21", matricula: "202510704353", nome: "Valentim Aita do Nascimento", equipe: "Sem equipe definida", email: "valentim.2018307217@aluno.iffar.edu.br", ativo: true },
-      { id: "22", matricula: "202510704379", nome: "Victor Fioravante Xavier", equipe: "Sem equipe definida", email: "victor.f2006@aluno.ifsc.edu.br", ativo: true },
+      { id: "22", matricula: "202510704379", nome: "Victor Fioravante Xavier", equipe: "Sem equipe definida", email: "victor.f2006@aluno.ifsc.edu.br", ativo: false },
       { id: "23", matricula: "202510704380", nome: "Victor Sirigu Hasegawa", equipe: "Sem equipe definida", email: "victor.sirigu@gmail.com", ativo: true },
       { id: "24", matricula: "202510704355", nome: "Yan Martins Ody", equipe: "Sem equipe definida", email: "yanescoteiro@gmail.com", ativo: true }
     ];
@@ -902,6 +911,15 @@ window.ProgWeb2 = {
             localStorage.setItem(STORAGE_KEY_ALUNOS, JSON.stringify(alunosApp));
           } else {
             alunosApp = parsed;
+            if (!localStorage.getItem('progweb2_sigaa_19_migrated_v1')) {
+              alunosApp.forEach(a => {
+                if (IDS_ESTUDANTES_INATIVOS_SIGAA.includes(String(a.id))) {
+                  a.ativo = false;
+                }
+              });
+              localStorage.setItem(STORAGE_KEY_ALUNOS, JSON.stringify(alunosApp));
+              localStorage.setItem('progweb2_sigaa_19_migrated_v1', 'true');
+            }
           }
         } else {
           alunosApp = JSON.parse(JSON.stringify(ESTUDANTES_PADRAO));
@@ -960,26 +978,7 @@ window.ProgWeb2 = {
     // =========================================================================
     function trocarSubAbaNotas(subaba, btn) {
       subabaNotasAtual = subaba;
-      document.querySelectorAll('.notas-subtab-btn').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.subtab-pane').forEach(p => p.classList.remove('active'));
-
-      if (btn) {
-        btn.classList.add('active');
-      } else {
-        const matchingBtn = Array.from(document.querySelectorAll('.notas-subtab-btn')).find(b => b.getAttribute('onclick') && b.getAttribute('onclick').includes(subaba));
-        if (matchingBtn) matchingBtn.classList.add('active');
-      }
-
-      const pane = document.getElementById(`subtab-${subaba}`);
-      if (pane) pane.classList.add('active');
-
-      if (subaba === 'entregas') {
-        renderizarTabelaRubricas();
-      } else if (subaba === 'alunos') {
-        renderizarTabelaAlunos();
-      } else if (subaba === 'fechamento') {
-        renderizarTabelaFechamento();
-      }
+      trocarSubAbaAvaliacao(subaba);
     }
 
     // =========================================================================
@@ -1003,6 +1002,7 @@ window.ProgWeb2 = {
 
     function atualizarUIModoDocente(ativo) {
       atualizarControlesCronograma();
+      renderizarAbaAvaliacao();
       const textEl = document.getElementById('modoDocenteText');
       const btnEl = document.getElementById('btnModoDocente');
       const btnAbaEl = document.getElementById('btnDesbloquearDocenteAba');
@@ -3925,35 +3925,11 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
     }
 
     function exportarTabelaFechamentoSIGAA() {
-      if (alunosApp.length === 0) {
-        alert("Nenhum estudante para exportar.");
-        return;
-      }
-
-      let tsv = "Matrícula\tAluno\tEquipe\tE-mail\tNota A1 (20% - Teórica)\tNota A2 (20% - Curso SNCT)\tNota A3 (35% - Vitrine Flask)\tNota A4 (25% - Demais Entregas)\tMédia Final\tSituação\n";
-
-      alunosApp.forEach(al => {
-        const notaA1Calc = calcularNotaInstrumento('A1', al.equipe);
-        const notaA2Calc = calcularNotaInstrumento('A2', al.equipe);
-        const notaA3Calc = calcularNotaInstrumento('A3', al.equipe);
-        const notaA4Calc = calcularNotaInstrumento('A4', al.equipe);
-
-        const a1 = notaA1Calc !== null ? notaA1Calc : 7.5;
-        const a2 = notaA2Calc !== null ? notaA2Calc : 8.0;
-        const a3 = notaA3Calc !== null ? notaA3Calc : 8.5;
-        const a4 = notaA4Calc !== null ? notaA4Calc : 8.0;
-
-        const mf = (a1 * 0.20) + (a2 * 0.20) + (a3 * 0.35) + (a4 * 0.25);
-        const mfFmt = (Math.round((mf + 1e-9) * 10) / 10).toFixed(1).replace('.', ',');
-        const sit = mf >= 6.0 ? "Aprovado" : "Recuperação";
-
-        tsv += `${al.matricula || ''}\t${al.nome}\t${al.equipe || 'Sem equipe definida'}\t${al.email}\t${a1.toFixed(1).replace('.', ',')}\t${a2.toFixed(1).replace('.', ',')}\t${a3.toFixed(1).replace('.', ',')}\t${a4.toFixed(1).replace('.', ',')}\t${mfFmt}\t${sit}\n`;
-      });
-
+      const tsv = gerarTSVSigaa(obterEstadoDocente());
       navigator.clipboard.writeText(tsv).then(() => {
         showToast(
           "Tabela Copiada para SIGAA",
-          "Dados copiados em formato TSV (tabulado). Cole direto no Excel, Sheets ou SIGAA!",
+          "Dados reais dos 19 estudantes ativos copiados em TSV. Cole direto no Excel, Sheets ou SIGAA!",
           "fa-solid fa-clipboard-check text-success"
         );
       }).catch(err => {
@@ -6891,6 +6867,8 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
         email: payload.email,
         picture: payload.picture || '',
         sub: payload.sub,
+        idToken: response.credential,
+        tokenExp: payload.exp || 0,
         alunoId: alunoMatch ? String(alunoMatch.id) : '',
         matricula: alunoMatch ? String(alunoMatch.matricula || '') : '',
         ehDocente: isProf,
@@ -7026,6 +7004,7 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
       renderizarQuadroDemandasSNCT();
       renderizarDemandas();
       renderizarCardMinhaFrenteEstudante();
+      atualizarAbaAvaliacao(true);
       verificarNotificacoesRecadosEstudante(usuarioLogadoGoogle);
     }
 
@@ -7834,7 +7813,7 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
         renderizarCardMinhaFrenteEstudante();
         sincronizarComBackendAppsScript(false);
       } else if (tabId === 'tab-avaliacao') {
-        trocarSubAbaNotas(subabaNotasAtual);
+        atualizarAbaAvaliacao(true);
         sincronizarComBackendAppsScript(false);
       } else if (tabId === 'tab-docente') {
         renderizarAreaDocente();
@@ -8167,6 +8146,20 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
         enviar: chamarApiAppsScript,
         destacarRoteiro: cardId => aplicarDestaqueCard(cardId, false),
         toast: showToast
+      });
+      inicializarSistemaAvaliacao({
+        obterAlunos: () => alunosApp,
+        obterUsuario: () => usuarioLogadoGoogle,
+        ehDocente: () => document.body.classList.contains('modo-docente-ativo') && ehModoDocenteAutorizado(),
+        aoAtualizarAlunos: (listaAtualizada) => {
+          if (Array.isArray(listaAtualizada) && listaAtualizada.length) {
+            alunosApp = listaAtualizada;
+            salvarDadosAlunos();
+            popularSelectEstudantesVotacao();
+            renderizarAreaDocente();
+          }
+        },
+        iniciarLoginGoogle: () => iniciarLoginGoogle()
       });
       initGoogleAuth();
       renderizarCardMinhaFrenteEstudante();
