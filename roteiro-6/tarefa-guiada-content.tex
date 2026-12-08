@@ -1,350 +1,493 @@
-\capaRoteiro{\faDatabase}{A Vitrine Comunitária no MariaDB}{Parte 2 — Adaptar a infraestrutura e comprovar a gravação no servidor de banco}
+\newcommand{\repoParteDois}{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2}
+\newcommand{\linkComandosDois}{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/comandos-parte-2.md}
+\capaRoteiro{\faDatabase}{A Vitrine Comunitária no MariaDB}{Parte 2 — Trocar o SQLite pelo MariaDB sem mudar o contrato da API}
   {\chip{\faServer}{Flask + MariaDB}\hspace{4pt}
    \chip{\faCode}{CRUD completo}\hspace{4pt}
    \chip{\faLayerGroup}{Roteiro 06}}
-\cartoesUC{Vitrine com CRUD em MariaDB e migração opcional dos registros SQLite}
+\cartoesUC{Vitrine com CRUD gravado no MariaDB e migração opcional dos dados do SQLite}
 \begin{boxObjetivos}
 \begin{itemize}
-\item Comparar banco em arquivo e servidor de banco de dados.
-\item Adaptar conexão, SQL e transações preservando o contrato HTTP.
-\item Integrar o frontend modular ao CRUD persistente no MariaDB.
-\item Tratar falhas sem confundir gravação local com gravação no banco.
-\item Migrar uma cópia dos registros SQLite sem alterar a origem.
+\item Comparar um banco em arquivo (SQLite) com um servidor de banco (MariaDB).
+\item Adaptar conexão, SQL e transações sem mudar as rotas nem os campos do JSON.
+\item Ligar o frontend modular da Vitrine ao CRUD gravado no MariaDB.
+\item Mostrar erro quando o banco falha, sem fingir que gravou.
+\item Documentar rotas, funções e eventos da aplicação em tabelas.
 \end{itemize}
 \end{boxObjetivos}
 \begin{mapaAula}
-\etapaMapa{azulMedio}{1}{Entender}{O contrato da Vitrine (Seção~\ref{sec:contexto})}
-\etapaMapa{verdeVivo}{2}{Preparar}{Tabela e configurações (Seção~\ref{sec:banco})}
-\etapaMapa{ambar}{3}{Implementar}{Adaptar backend e frontend (Seção~\ref{sec:codigo})}
-\etapaMapa{roxo}{4}{Comprovar}{CRUD e persistência (Seção~\ref{sec:testes})}
+\etapaMapa{azulMedio}{1}{Entender}{O que muda do SQLite para o MariaDB (Seção~\ref{sec:contexto})}
+\etapaMapa{verdeVivo}{2}{Preparar o banco}{Tabela de serviços, passos 1 e 2 (Seção~\ref{sec:banco})}
+\etapaMapa{ambar}{3}{Montar}{API e tela, passos 3 a 8 (Seções~\ref{sec:projeto} e~\ref{sec:codigo})}
+\etapaMapa{roxo}{4}{Comprovar}{CRUD e persistência, passo 9 (Seção~\ref{sec:testes})}
 \end{mapaAula}
+
 \section{Onde este roteiro se encaixa}\label{sec:contexto}
 \trilhaRoteiros{6}
 
-\textbf{Pré-requisitos:} CRUD de categorias da Parte 1 e estrutura da Vitrine
-no Roteiro 05. A aplicação de referência está em
-\path{roteiro-5/exercicio-roteiro5/}. A nova versão fica separada em
-\path{roteiro-6/parte-2/}, para comparar e preservar a versão anterior.
+Na Parte 1 você montou um CRUD de categorias no MariaDB. Agora vamos levar o mesmo
+processo para uma aplicação que você já conhece: a \textbf{Vitrine Comunitária} do
+Roteiro 05, que gravava os serviços num arquivo SQLite (\texttt{vitrine.db}).
+O navegador continua usando Fetch, HTTP e JSON nas mesmas rotas. \textbf{Só o backend
+muda a forma de guardar os dados.}
 
-A Vitrine já grava no SQLite. Agora o Flask deixará de abrir um arquivo local
-e passará a se conectar a um \textbf{servidor MariaDB}. O navegador continua usando
-Fetch, HTTP e JSON. Ele não recebe usuário ou senha de banco.
-
-\begin{boxCroqui}[Infraestrutura que vamos adaptar]
+\begin{boxCroqui}[O que vamos trocar]
 ANTES: Navegador -> Fetch -> Flask -> arquivo vitrine.db (SQLite)
-AGORA: Navegador -> Fetch -> Flask -> conector PyMySQL -> MariaDB (XAMPP)
-
-O navegador continua usando /api/servicos.
-Quem muda a forma de persistir é o backend.
+AGORA: Navegador -> Fetch -> Flask -> PyMySQL -> MariaDB (XAMPP)
 \end{boxCroqui}
 
 \renewcommand{\arraystretch}{1.4}
 \begin{tabularx}{\textwidth}{RYY}
-\cabecalho \cab{Aspecto} & \cab{Roteiro 05} & \cab{Roteiro 06} \\
-Conexão & sqlite3 e caminho de arquivo & PyMySQL e host/porta/credenciais \\
-Parâmetros SQL & Marcadores ? & Marcadores \texttt{\%s} \\
-Resultados & sqlite3.Row & DictCursor \\
-Preço & REAL & DECIMAL(10,2) \\
-Confirmação & commit & commit \\
-Contrato HTTP & /api/servicos e JSON & Mesmas rotas e nomes de campos \\
-Contingência & LocalStorage automático & Erro explícito; gravação somente no banco \\
+\cabecalho \cab{Aspecto} & \cab{Roteiro 05 (SQLite)} & \cab{Roteiro 06 (MariaDB)} \\
+Conexão & \texttt{sqlite3} e caminho do arquivo & PyMySQL com host, porta e usuário \\
+Marcadores no SQL & \texttt{?} & \texttt{\%s} \\
+Resultado da consulta & \texttt{sqlite3.Row} & \texttt{DictCursor} \\
+Preço & \texttt{REAL} & \texttt{DECIMAL(10,2)} \\
+Rotas e campos do JSON & \texttt{/api/servicos} & \textbf{iguais} \\
+Se a API falhar & grava no LocalStorage & mostra o erro; nada é gravado no navegador \\
 \end{tabularx}
 
-\begin{atencao}{LocalStorage não é sincronização automática}
-Na versão anterior, uma falha da API pode levar ao salvamento local. Isso ajuda
-a demonstrar contingência, mas não comprova que o registro chegou ao banco.
-Nesta versão, retiramos essa contingência: \textbf{se a API não confirmar,
-a interface informa o erro}. Os dados já existentes no LocalStorage não são
-importados por este roteiro. Uma fila offline exigiria outra atividade de
-sincronização, com IDs, duplicidade e conflitos explicitamente tratados.
+\begin{figure}[!ht]
+\centering
+\fbox{\includegraphics[width=0.62\linewidth]{figures/tela-final-vitrine.png}}
+\caption{A Vitrine ao final do roteiro: cada card é um serviço gravado no MariaDB.}
+\label{fig:tela-final-vitrine}
+\end{figure}
+
+\begin{atencao}{Sem gravação escondida no navegador}
+Na versão anterior, se a API falhasse, o serviço era salvo no LocalStorage. Isso parecia
+funcionar, mas o dado não chegava ao banco. Nesta versão, \textbf{se a API não confirmar,
+a tela mostra o erro}. Dados antigos do LocalStorage não são importados.
 \end{atencao}
 
-\begin{repositorio}{Arquivos desta prática no GitHub}
-Abra a \href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/tree/main/roteiro-6/parte-2}{pasta da Parte 2}
-e a \href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/tree/main/roteiro-6/sql}{pasta de scripts SQL}.
-Para obter um arquivo, abra-o e clique em \textbf{Download raw file}
-(ícone de download na barra do arquivo). Se o botão estiver em um menu,
-abra o menu de ações do arquivo. Também é possível usar \textbf{Raw} e
-\textbf{Salvar como}, mantendo o nome e a extensão originais.
-Siga os passos na ordem em que aparecem. Em cada passo, baixe somente o
-arquivo indicado pelo link do GitHub e salve-o no caminho informado.
-A árvore de pastas apresenta o \textbf{resultado ao final da atividade}; os
-marcadores entre colchetes indicam o passo em que cada arquivo será obtido.
-Os blocos de código servem para leitura e explicação do arquivo baixado.
-O arquivo local \texttt{.env} será criado por cópia do modelo no passo indicado.
-\end{repositorio}
+\begin{dica}{Antes de começar}
+A Parte 1 precisa estar concluída: o banco \texttt{progweb2\_mariadb} e o usuário
+\texttt{progweb2} são os mesmos. Os comandos são para \textbf{Linux} (laboratório) e
+\textbf{macOS}; no Windows, veja o Apêndice~\ref{ap:windows2}. Se algo der errado,
+consulte o Apêndice~\ref{ap:problemas2}.
 
-\section{Preparar a tabela e o ambiente}\label{sec:banco}
-\passo{1.1}{Reutilizar o servidor preparado na Parte 1}
-Inicie MariaDB no XAMPP e Apache para acessar o phpMyAdmin. Se o banco e o usuário
-já foram criados na Parte 1, não é preciso recriá-los. Em uma máquina nova,
-execute primeiro \path{roteiro-6/sql/00-preparar-banco.sql} com o administrador.
+\textbf{Para copiar e colar:} todos os comandos estão em
+\href{\linkComandosDois}{\faGithub\ comandos-parte-2.md}, um por bloco, com botão \textbf{Copiar}.
+\end{dica}
 
-\passo{1.2}{Criar a tabela de serviços}
-Execute o SQL abaixo no phpMyAdmin. Mantemos \texttt{categoria} como texto para
-preservar a interface existente. O relacionamento com a tabela de categorias
-fica como desafio final. \texttt{DECIMAL(10,2)} armazena valores com duas casas;
-a API valida o preço antes de inserir.
+\section{Preparar o banco no XAMPP}\label{sec:banco}
+\passo{1}{Iniciar o XAMPP e abrir o phpMyAdmin}
+Inicie \textbf{MySQL/MariaDB} e \textbf{Apache} no XAMPP, como na Parte 1, e abra
+\url{http://localhost/phpmyadmin/}. O banco e o usuário da Parte 1 continuam valendo:
+não é preciso criá-los de novo. Em um computador novo, execute antes o
+\path{sql/00-preparar-banco.sql} da Parte 1.
+
+\passo{2}{Criar a tabela de serviços}
+Selecione o banco \texttt{progweb2\_mariadb}, abra a aba \textbf{SQL} e execute o arquivo abaixo.
+O campo \texttt{categoria} continua sendo texto, como no Roteiro 05.
+\texttt{DECIMAL(10,2)} guarda o preço com exatamente duas casas decimais.
 \manterJunto{12}
-\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/sql/02-servicos.sql}{\faGithub\ Abrir 02-servicos.sql no GitHub}\par
 \tcbinputlisting{janela,listing file={sql/02-servicos.sql},
 title={\pontosJanela\detokenize{sql/02-servicos.sql}},listing options={style=txt}}
 
-\begin{boxTeste}[Checkpoint: duas tabelas com papéis diferentes]
-Confira \texttt{categorias} (Parte 1) e \texttt{servicos} (Parte 2).
-Nesta versão elas ainda não têm chave estrangeira. Execute
-\texttt{SELECT * FROM servicos;} e confira que a tabela de serviços está vazia.
+\begin{boxTeste}[Checkpoint: duas tabelas no mesmo banco]
+O banco agora tem \texttt{categorias} (Parte 1) e \texttt{servicos} (Parte 2).
+Execute \texttt{SELECT * FROM servicos;}: a consulta deve funcionar e retornar zero linhas.
 \end{boxTeste}
 
-\passo{1.3}{Consultar a estrutura final e preparar somente as pastas}
-Na pasta de trabalho da UC, crie \path{roteiro-6/parte-2/} e as subpastas
-\texttt{backend}, \texttt{frontend}, \path{frontend/js/services},
-\path{frontend/js/views} e \path{frontend/js/utils}. Os arquivos serão obtidos
-do GitHub nos passos marcados abaixo. A versão anterior permanece no Roteiro 05.
-\begin{arvore}[Estrutura final — o marcador indica quando obter cada arquivo]
+\section{Montar e iniciar a API}\label{sec:projeto}
+\passo{3}{Encerrar a Parte 1 e criar as pastas}
+As duas partes usam as mesmas portas (5000 e 5500). \textbf{Pare a API e o servidor do
+frontend da Parte 1} com Ctrl+C nos dois terminais. Depois, na pasta de trabalho da UC:
+\begin{saida}[Terminal]
+mkdir -p roteiro-6/parte-2/backend
+mkdir -p roteiro-6/parte-2/frontend/js/{services,views,utils}
+\end{saida}
+
+\begin{arvore}[Ao final da atividade, o projeto ficará assim]
 roteiro-6/parte-2/
 |-- backend/
-|   |-- requirements.txt             [2.1a]
-|   |-- .env.example                 [2.1b]
-|   |-- .env                         [2.1c: copiar e configurar]
-|   |-- db.py                       [2.2]
-|   |-- app.py                      [2.3]
-|   |-- migrar_sqlite.py             [4.1: opcional]
+|   |-- requirements.txt  .env.example  .env  db.py  app.py
+|   |-- migrar_sqlite.py            (opcional, Apêndice C)
 |-- frontend/
-    |-- index.html                  [3.2a]
-    |-- styles.css                  [3.2b]
+    |-- index.html  styles.css
     |-- js/
-        |-- main.js                 [3.4]
-        |-- services/vitrineService.js    [3.1]
-        |-- views/vitrineView.js          [3.3b]
-        |-- utils/formatters.js           [3.3a]
+        |-- main.js
+        |-- services/vitrineService.js
+        |-- views/vitrineView.js
+        |-- utils/formatters.js
 \end{arvore}
-A pasta \texttt{frontend/} é explícita, como no exemplo executável do Roteiro 05.
-A tela conserva formulário de serviço, cards, filtro e edição em modal;
-a implementação de referência simplifica a apresentação para destacar a persistência.
 
-\section{Adaptar a aplicação por camadas}\label{sec:codigo}
-\passo{2.1a}{Baixar os requisitos e instalar as bibliotecas}
-Pare a API da Parte 1 com Ctrl+C antes de iniciar outra na porta 5000.
-Baixe primeiro \texttt{requirements.txt} pelo link abaixo.
-\manterJunto{4}
-\textbf{Salvar em:} \path{roteiro-6/parte-2/backend/requirements.txt}.
-\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2/backend/requirements.txt}{\faGithub\ Abrir requirements.txt no GitHub}\par
-\tcbinputlisting{janela,listing file={parte-2/backend/requirements.txt},
-title={\pontosJanela\detokenize{backend/requirements.txt}},listing options={style=txt}}
-Com o arquivo salvo em \texttt{backend}, use o Python já instalado.
-Abra um novo terminal na pasta de trabalho da UC:
-\begin{saida}[Windows — PowerShell]
-cd roteiro-6/parte-2/backend
-python -m pip install -r requirements.txt
-\end{saida}
-\begin{saida}[Linux ou macOS — alternativa]
-cd roteiro-6/parte-2/backend
-python3 -m pip install -r requirements.txt
-\end{saida}
-Se as bibliotecas já foram instaladas na Parte 1, basta manter o arquivo de
-requisitos salvo e seguir para o próximo passo.
+\passo{4}{Baixar os arquivos do backend}
+Clique em cada arquivo, use \textbf{Download raw file} e salve em
+\path{roteiro-6/parte-2/backend/}, mantendo o nome.
 
-\passo{2.1b}{Baixar o modelo da configuração do banco}
-Obtenha \texttt{.env.example} pelo link abaixo, mantendo esse nome.
-\manterJunto{6}
-\textbf{Salvar em:} \path{roteiro-6/parte-2/backend/.env.example}.
-\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2/backend/.env.example}{\faGithub\ Abrir .env.example no GitHub}\par
-\tcbinputlisting{janela,listing file={parte-2/backend/.env.example},
-title={\pontosJanela\detokenize{backend/.env.example — copiar para .env}},listing options={style=txt}}
+\begin{tabularx}{\textwidth}{P{0.36\textwidth}Y}
+\cabecalho \cab{Arquivo no GitHub} & \cab{Para que serve} \\
+\href{\repoParteDois/backend/requirements.txt}{\faGithub\ \texttt{requirements.txt}} & Bibliotecas Python (as mesmas da Parte 1) \\
+\href{\repoParteDois/backend/.env.example}{\faGithub\ \texttt{.env.example}} & Modelo da configuração do banco \\
+\href{\repoParteDois/backend/db.py}{\faGithub\ \texttt{db.py}} & Conexão com o MariaDB (igual à da Parte 1) \\
+\href{\repoParteDois/backend/app.py}{\faGithub\ \texttt{app.py}} & Rotas da API da Vitrine \\
+\end{tabularx}
 
-\passo{2.1c}{Copiar o modelo e configurar a conexão local}
-No terminal, dentro de \path{roteiro-6/parte-2/backend}, execute o comando do
-seu sistema:
-\begin{saida}[Windows — PowerShell]
-Copy-Item .env.example .env
-\end{saida}
-\begin{saida}[Linux ou macOS]
-cp .env.example .env
-\end{saida}
-Abra o novo arquivo \texttt{.env} no VS Code e ajuste os dados do seu banco.
-Esse arquivo de texto será usado pelo módulo de conexão e fica somente no
-seu computador. Cada parte tem sua própria configuração local.
+\subsection*{Lendo o backend}
+O \texttt{db.py} é idêntico ao da Parte 1 (releia o quadro \emph{Conexão, cursor e
+transação} se precisar). A novidade está no \texttt{app.py}: use as tabelas abaixo como mapa.
 
-\passo{2.2}{Baixar o módulo de conexão ao MariaDB}
-O módulo é igual ao da Parte 1. Sai o caminho \texttt{DB\_PATH}; entram
-host, porta e credenciais. Reaproveitamos os blocos de conexão e cursor.
-\manterJunto{24}
-\textbf{Salvar em:} \path{roteiro-6/parte-2/backend/db.py}.
-\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2/backend/db.py}{\faGithub\ Abrir db.py no GitHub}\par
-\tcbinputlisting{janela,listing file={parte-2/backend/db.py},
-title={\pontosJanela\detokenize{backend/db.py}},listing options={style=py}}
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{P{0.25\textwidth}P{0.25\textwidth}YP{0.15\textwidth}}
+\cabecalho \cab{Método e rota} & \cab{Função em app.py} & \cab{SQL executado} & \cab{Respostas} \\
+\texttt{GET /api/status} & \texttt{verificar\_status()} & \texttt{SELECT 1} (testa a conexão) & 200 \\
+\texttt{GET /api/servicos} & \texttt{listar\_servicos()} & \texttt{SELECT * \ldots\ ORDER BY id DESC} & 200 \\
+\texttt{POST /api/servicos} & \texttt{cadastrar\_servico()} & \texttt{INSERT INTO servicos \ldots} & 201, 422 \\
+\texttt{PUT /api/servicos/<id>} & \texttt{atualizar\_servico(id)} & \texttt{SELECT \ldots\ FOR UPDATE}, depois \texttt{UPDATE} & 200, 404, 422 \\
+\texttt{DELETE /api/servicos/<id>} & \texttt{excluir\_servico(id)} & \texttt{DELETE FROM servicos \ldots} & 204, 404 \\
+\end{tabularx}
 
-\passo{2.3}{Baixar a API da Vitrine para MariaDB}
-As rotas GET/POST continuam em \path{/api/servicos}; PUT/DELETE recebem o ID.
-Preservamos \texttt{nome}, \texttt{categoria}, \texttt{bairro}, \texttt{precoBase},
-\texttt{telefone}, \texttt{descricao} e \texttt{dataCadastro} no JSON.
-O PUT desta versão recebe todos os campos editáveis, como o formulário já envia.
-O DELETE devolve HTTP 204 sem corpo.
+\vspace{3pt}
+{\footnotesize\color{suave}Qualquer rota pode responder 503 se o MariaDB falhar.
+Códigos: 200 OK · 201 criado · 204 sem conteúdo · 400 JSON inválido · 404 não encontrado ·
+415 tipo de conteúdo errado · 422 dados inválidos · 503 banco indisponível.}
 
-Leia o arquivo completo procurando as cinco mudanças: conexão, marcadores
-\texttt{\%s}, cursor em dicionário, confirmação da transação e conversão do preço.
-Os códigos HTTP distinguem JSON inválido (400), validação (422), ID inexistente
-(404), conflito (409) e falha de banco (503).
-\textbf{Salvar em:} \path{roteiro-6/parte-2/backend/app.py}.
-\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2/backend/app.py}{\faGithub\ Abrir app.py no GitHub}\par
+\vspace{6pt}
+\begin{tabularx}{\textwidth}{P{0.25\textwidth}YP{0.17\textwidth}}
+\cabecalho \cab{Função de apoio} & \cab{O que faz} & \cab{Resposta} \\
+\texttt{ler\_servico()} & Lê o JSON e valida cada campo: tamanho dos textos e preço (não negativo, até duas casas). Usada pelo POST e pelo PUT. & lança \texttt{ValueError} \\
+\texttt{serializar\_servico()} & Converte o preço de \texttt{Decimal} para número, para o JSON sair igual ao do Roteiro 05. & --- \\
+\texttt{tratar\_validacao()} & Transforma o \texttt{ValueError} em mensagem para a tela. & 422 \\
+\texttt{tratar\_banco()} & Qualquer falha do MariaDB, em qualquer rota. & 503 \\
+\texttt{tratar\_json()} / \texttt{tratar\_tipo()} & Corpo que não é JSON / falta do \texttt{Content-Type}. & 400 / 415 \\
+\end{tabularx}
+\end{center}
+
+\begin{conceito}{Preço no banco e preço no JSON}
+O MariaDB guarda o preço como \texttt{DECIMAL}, e o PyMySQL o entrega ao Python como
+\texttt{Decimal}. O JSON não tem esse tipo, por isso \texttt{serializar\_servico()}
+converte para número. Formatar como ``R\$ 35,50'' é tarefa da view, no frontend.
+\end{conceito}
+
+\textbf{\path{app.py}}: leia nesta ordem: tratamento de erros, status, validação,
+GET, POST, PUT e DELETE.
 \tcbinputlisting{janela,listing file={parte-2/backend/app.py},
 title={\pontosJanela\detokenize{backend/app.py}},listing options={style=py}}
 
-\begin{conceito}{Preço no banco e preço no JSON}
-No Python, o conector devolve DECIMAL como \texttt{Decimal}. A API converte esse
-valor para número ao gerar o JSON para manter o contrato do frontend.
-O banco continua guardando DECIMAL; a validação recusa preço negativo, não finito
-ou com mais de duas casas decimais. Formatar em reais é responsabilidade da view.
+\passo{5}{Conferir as bibliotecas e criar o arquivo \texttt{.env}}
+\begin{saida}[Terminal]
+cd roteiro-6/parte-2/backend
+python3 -c "import flask, flask_cors, pymysql, dotenv; print('Bibliotecas OK')"
+\end{saida}
+Na Parte 1 as bibliotecas já foram instaladas, então deve aparecer \texttt{Bibliotecas OK}.
+Se aparecer \texttt{ModuleNotFoundError}, instale e repita o teste:
+\begin{saida}[Terminal — somente se o teste falhar]
+python3 -m pip install -r requirements.txt
+\end{saida}
+Agora crie o \texttt{.env} desta parte a partir do modelo:
+\begin{saida}[Terminal]
+cp .env.example .env
+\end{saida}
+Os valores são os mesmos da Parte 1, e já estão corretos se você usou o script sem alterações.
+
+\begin{conceito}{Por que copiar, e não renomear?}
+O \texttt{.env.example} é o \textbf{modelo}: vai para o GitHub e mostra quais variáveis
+existem. O \texttt{.env} é a \textbf{configuração real} da sua máquina: guarda a senha e
+nunca vai para o GitHub (está no \texttt{.gitignore}). Se você renomear, o modelo some do
+projeto e o Git registra que ele foi apagado.
 \end{conceito}
 
-\passo{2.4}{Conferir o backend antes de ligar a interface}
-Execute \texttt{python app.py} no Windows ou
-\texttt{python3 app.py} no Linux/macOS. Abra
-\url{http://127.0.0.1:5000/api/status}: a resposta deve indicar MariaDB.
-Depois abra \url{http://127.0.0.1:5000/api/servicos}. Inicialmente a lista estará vazia.
-Não inserimos registros automáticos para que você identifique suas próprias gravações.
+\passo{6}{Iniciar e testar a API}
+\begin{saida}[Terminal 1 — API]
+python3 app.py
+\end{saida}
+Este é o \textbf{terminal 1}: deixe-o aberto. No navegador, abra:
+\begin{itemize}
+\item \url{http://127.0.0.1:5000/api/status}: deve indicar o MariaDB;
+\item \url{http://127.0.0.1:5000/api/servicos}: deve mostrar \texttt{[]} (lista vazia).
+\end{itemize}
 
-\passo{3.1}{Baixar o serviço HTTP da versão MariaDB}
-Compare com \path{roteiro-5/exercicio-roteiro5/frontend/js/services/vitrineService.js}.
-Mantemos as funções do CRUD, removemos a escrita no LocalStorage e propagamos
-a mensagem de erro da API. A view só apresenta o resultado confirmado.
-No projeto novo, baixe a versão MariaDB do arquivo pelo link abaixo.
-\textbf{Salvar em:} \path{roteiro-6/parte-2/frontend/js/services/vitrineService.js}.
-\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2/frontend/js/services/vitrineService.js}{\faGithub\ Abrir vitrineService.js no GitHub}\par
+\begin{boxTeste}[Checkpoint: API conectada ao banco]
+As duas URLs respondem JSON. Não há registros automáticos: assim você reconhece as suas gravações.
+\end{boxTeste}
+
+\begin{atencao}{Deu erro? Descubra se o problema é o banco ou a porta}
+Pare a API com Ctrl+C e, no mesmo terminal (pasta \texttt{backend}), rode um teste de cada vez.
+Os comandos estão em \href{\linkComandosDois}{\faGithub\ comandos-parte-2.md}.
+
+\textbf{Teste 1 — o banco.} Deve mostrar \texttt{Conexão OK}; se não, a mensagem mostra a causa.
+\begin{saida}[Teste 1]
+python3 -c "from db import obter_conexao; obter_conexao(); print('Conexão OK')"
+\end{saida}
+\textbf{Teste 2 — a porta 5000.} Com a API parada, não deve mostrar nada. Se mostrar, outro
+programa ocupa a porta: a API da Parte 1 ainda aberta ou o AirPlay do macOS.
+\begin{saida}[Teste 2]
+lsof -nP -iTCP:5000 -sTCP:LISTEN
+\end{saida}
+Como resolver cada caso: Apêndice~\ref{ap:problemas2}.
+\end{atencao}
+
+\section{Montar a tela}\label{sec:codigo}
+\passo{7}{Baixar os arquivos do frontend}
+Do mesmo jeito do passo 4, salve cada arquivo na pasta indicada dentro de
+\path{roteiro-6/parte-2/frontend/}.
+
+\begin{tabularx}{\textwidth}{P{0.40\textwidth}Y}
+\cabecalho \cab{Arquivo no GitHub} & \cab{Salvar em \texttt{frontend/}\ldots} \\
+\href{\repoParteDois/frontend/index.html}{\faGithub\ \texttt{index.html}} & \texttt{index.html} \\
+\href{\repoParteDois/frontend/styles.css}{\faGithub\ \texttt{styles.css}} & \texttt{styles.css} \\
+\href{\repoParteDois/frontend/js/main.js}{\faGithub\ \texttt{main.js}} & \texttt{js/main.js} \\
+\href{\repoParteDois/frontend/js/services/vitrineService.js}{\faGithub\ \texttt{vitrineService.js}} & \texttt{js/services/vitrineService.js} \\
+\href{\repoParteDois/frontend/js/views/vitrineView.js}{\faGithub\ \texttt{vitrineView.js}} & \texttt{js/views/vitrineView.js} \\
+\href{\repoParteDois/frontend/js/utils/formatters.js}{\faGithub\ \texttt{formatters.js}} & \texttt{js/utils/formatters.js} \\
+\end{tabularx}
+
+\subsection*{Lendo o frontend}
+Compare com o Roteiro 05: as funções do serviço são as mesmas, mas a escrita no
+LocalStorage saiu. Use as tabelas como mapa.
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{P{0.35\textwidth}YP{0.22\textwidth}}
+\cabecalho \cab{Função} & \cab{Papel} & \cab{Chamada por} \\
+\rowcolor{azul!8}\multicolumn{3}{l}{\textbf{utils/formatters.js} — utilitário (não acessa o DOM nem a API)} \\
+\texttt{escapeHtml(valor)} & Troca \texttt{\& < > " '} por entidades, para o texto aparecer como texto. & \texttt{renderizarCards} \\
+\texttt{formatarMoeda(valor)} & Formata o número como moeda: \texttt{35.5} vira ``R\$ 35,50''. & \texttt{renderizarCards} \\
+\rowcolor{azul!8}\multicolumn{3}{l}{\textbf{services/vitrineService.js} — comunicação HTTP com a API} \\
+\texttt{requisitar(caminho, metodo, dados)} \newline {\footnotesize\color{suave}interna, não exportada} & Faz o \texttt{fetch}, envia JSON, trata a resposta 204 e transforma erros HTTP em exceção. & as quatro funções abaixo \\
+\texttt{obterServicos()} & \texttt{GET /api/servicos} & \texttt{atualizarLista} \\
+\texttt{salvarServico(dados)} & \texttt{POST /api/servicos} & \textit{submit} (cadastro) \\
+\texttt{atualizarServico(id, dados)} & \texttt{PUT /api/servicos/<id>} & \textit{submit} (edição) \\
+\texttt{removerServico(id)} & \texttt{DELETE /api/servicos/<id>} & clique em Excluir \\
+\end{tabularx}
+\end{center}
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{P{0.35\textwidth}YP{0.22\textwidth}}
+\cabecalho \cab{Função} & \cab{Papel} & \cab{Chamada por} \\
+\rowcolor{azul!8}\multicolumn{3}{l}{\textbf{views/vitrineView.js} — apresentação (só mexe no DOM)} \\
+\texttt{renderizarCards(servicos)} & Monta um card por serviço, com os botões Editar e Excluir. & \texttt{renderizar} \\
+\texttt{exibirMensagem(texto, tipo)} & Mostra o alerta de sucesso ou de erro no topo da página. & \texttt{main.js} \\
+\texttt{exibirCarregamento()} & Mostra ``Consultando o banco de dados'' enquanto a API responde. & \texttt{atualizarLista} \\
+\rowcolor{azul!8}\multicolumn{3}{l}{\textbf{main.js} — entrada: liga a tela ao serviço e à view} \\
+\texttt{renderizar()} & Aplica o filtro de categoria à lista em memória e redesenha os cards e o contador. & \texttt{atualizarLista}, filtro \\
+\texttt{atualizarLista()} & Busca os serviços na API e chama \texttt{renderizar}; devolve \texttt{true} ou \texttt{false}. & abertura, \textit{submit}, Recarregar, Excluir \\
+\end{tabularx}
+\end{center}
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{P{0.35\textwidth}Y}
+\cabecalho \cab{Evento (em main.js)} & \cab{O que acontece} \\
+Abertura da página & \texttt{atualizarLista()} consulta a API e mostra os cards. \\
+Clique em Cadastrar serviço & O Bootstrap abre o modal com o formulário vazio. \\
+\textit{submit} do formulário & Sem ID: \texttt{salvarServico()}. Com ID: \texttt{atualizarServico()}. Se der certo, fecha o modal e chama \texttt{atualizarLista()}; se der erro, o modal fica aberto e mostra a mensagem. \\
+Modal fechado (\texttt{hidden.bs.modal}) & Limpa o formulário e o ID, para o próximo uso ser um cadastro. \\
+Troca do filtro de categoria & \texttt{renderizar()}. Só muda o que aparece; nada é apagado. \\
+Clique em Recarregar & \texttt{atualizarLista()}. \\
+Clique em Editar (no card) & Preenche o formulário com os dados do serviço e abre o modal. \\
+Clique em Excluir (no card) & Pede confirmação, chama \texttt{removerServico()} e \texttt{atualizarLista()}. \\
+\end{tabularx}
+\end{center}
+
+\begin{dica}{Documente assim a sua aplicação}
+Rotas, funções e eventos: com essas três tabelas, outra pessoa entende a aplicação antes
+de ler o código. É a mesma documentação que você vai precisar no seu TCC.
+\end{dica}
+
+Leia os arquivos na ordem em que um dado chega à tela: serviço, utilitário, view, página e entrada.
+
+\textbf{\path{js/services/vitrineService.js}}: compare com o do Roteiro 05. A escrita no
+LocalStorage saiu; a mensagem de erro da API chega até a tela.
+\manterJunto{34}
 \tcbinputlisting{janela,listing file={parte-2/frontend/js/services/vitrineService.js},
 title={\pontosJanela\detokenize{js/services/vitrineService.js}},listing options={style=js}}
 
-\passo{3.2a}{Baixar a interface HTML com os mesmos campos}
-O arquivo HTML já inclui os dois recursos do Bootstrap: CSS para o layout e
-bundle JavaScript para o modal. A marcação declara todos os elementos que os
-módulos manipulam.
-O formulário inclui mensagem de erro dentro do modal para que uma recusa da API
-fique visível sem fechar nem apagar os campos preenchidos.
-\textbf{Salvar em:} \path{roteiro-6/parte-2/frontend/index.html}.
-\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2/frontend/index.html}{\faGithub\ Abrir index.html no GitHub}\par
-\tcbinputlisting{janela,listing file={parte-2/frontend/index.html},
-title={\pontosJanela\detokenize{frontend/index.html}},listing options={style=html}}
-\passo{3.2b}{Baixar os estilos da interface}
-Salve o arquivo CSS ao lado de \texttt{index.html}, na pasta \texttt{frontend}.
-\manterJunto{4}
-\textbf{Salvar em:} \path{roteiro-6/parte-2/frontend/styles.css}.
-\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2/frontend/styles.css}{\faGithub\ Abrir styles.css no GitHub}\par
-\tcbinputlisting{janela,listing file={parte-2/frontend/styles.css},
-title={\pontosJanela\detokenize{frontend/styles.css}},listing options={style=txt}}
-
-\passo{3.3a}{Baixar os utilitários de formatação}
-Os utilitários escapam texto e formatam preço. A view gera os cards, mostra
-carregamento e apresenta mensagens. Nenhum desses arquivos executa SQL.
+\textbf{\path{js/utils/formatters.js}}:
 \manterJunto{11}
-\textbf{Salvar em:} \path{roteiro-6/parte-2/frontend/js/utils/formatters.js}.
-\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2/frontend/js/utils/formatters.js}{\faGithub\ Abrir formatters.js no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-2/frontend/js/utils/formatters.js},
 title={\pontosJanela\detokenize{js/utils/formatters.js}},listing options={style=js}}
-\passo{3.3b}{Baixar a view dos cards e das mensagens}
-Obtenha o arquivo de apresentação para renderizar os serviços retornados pela API.
+
+\textbf{\path{js/views/vitrineView.js}}:
 \manterJunto{33}
-\textbf{Salvar em:} \path{roteiro-6/parte-2/frontend/js/views/vitrineView.js}.
-\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2/frontend/js/views/vitrineView.js}{\faGithub\ Abrir vitrineView.js no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-2/frontend/js/views/vitrineView.js},
 title={\pontosJanela\detokenize{js/views/vitrineView.js}},listing options={style=js}}
 
-\passo{3.4}{Baixar a entrada que conecta os eventos}
-O arquivo de entrada conecta os eventos às funções de serviço. A memória mantém
-apenas a última consulta para renderização e edição; o banco é a fonte persistente.
-Na falha de gravação, o modal permanece aberto e mostra a mensagem.
-\textbf{Salvar em:} \path{roteiro-6/parte-2/frontend/js/main.js}.
-\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2/frontend/js/main.js}{\faGithub\ Abrir main.js no GitHub}\par
+\textbf{\path{index.html}}: carrega o CSS e o JavaScript do Bootstrap (o JavaScript é
+necessário para o modal). O formulário tem um parágrafo de erro dentro do modal, para que
+uma recusa da API apareça sem fechar nem apagar o que foi digitado.
+\tcbinputlisting{janela,listing file={parte-2/frontend/index.html},
+title={\pontosJanela\detokenize{frontend/index.html}},listing options={style=html}}
+
+\textbf{\path{styles.css}}:
+\manterJunto{6}
+\tcbinputlisting{janela,listing file={parte-2/frontend/styles.css},
+title={\pontosJanela\detokenize{frontend/styles.css}},listing options={style=txt}}
+
+\textbf{\path{js/main.js}}:
 \tcbinputlisting{janela,listing file={parte-2/frontend/js/main.js},
 title={\pontosJanela\detokenize{js/main.js}},listing options={style=js}}
 
-\passo{3.5}{Executar o frontend}
-Pare somente o servidor de frontend anterior que você iniciou na porta 5500.
-Em outro terminal, na raiz da UC:
-\begin{saida}[Windows]
-cd roteiro-6/parte-2/frontend
-python -m http.server 5500 --bind 127.0.0.1
-\end{saida}
-No Linux/macOS, use \texttt{python3}. Abra \url{http://127.0.0.1:5500}.
-Ao trocar de parte usando o mesmo endereço, pressione Ctrl+Shift+R para carregar
-os arquivos novos sem reutilizar o cache do navegador.
-Uma página publicada no GitHub Pages não hospeda o Flask ou MariaDB.
-Use o código baixado e os servidores locais para esta atividade.
+\section{Abrir a tela e comprovar o CRUD}\label{sec:testes}
+\passo{8}{Abrir o segundo terminal e servir o frontend}
+Mantenha o terminal 1 com a API e abra o \textbf{terminal 2} (botão \textbf{+} no painel do terminal).
 
-\section{Comprovar a integração de ponta a ponta}\label{sec:testes}
-\begin{enumerate}
-\item Cadastre um serviço: nome Oficina Web, categoria Tecnologia, bairro Centro,
-preço 35,50, telefone 48999990000 e descrição Criação de páginas.
-\item No phpMyAdmin, execute
+\begin{boxCroqui}[Dois terminais, dois servidores]
+TERMINAL 1: API (não feche)        TERMINAL 2: TELA
+pasta: parte-2/backend             pasta: parte-2/frontend
+$ python3 app.py                   $ python3 -m http.server 5500 ...
+Running on http://127.0.0.1:5000   Serving HTTP on 127.0.0.1 port 5500
+\end{boxCroqui}
+
+No terminal 2, a partir da pasta de trabalho da UC:
+\begin{saida}[Terminal 2]
+cd roteiro-6/parte-2/frontend
+ls
+python3 -m http.server 5500 --bind 127.0.0.1
+\end{saida}
+O \texttt{ls} deve listar \texttt{index.html} e \texttt{styles.css}.
+
+\begin{atencao}{Antes de abrir: o navegador ainda lembra da Parte 1}
+A Parte 1 usou o mesmo endereço (\url{http://127.0.0.1:5500}) e arquivos com os mesmos
+nomes (\texttt{js/main.js}, \texttt{js/utils/formatters.js}). O navegador pode reaproveitar
+os arquivos antigos e a tela não funciona. Para evitar isso, abra as ferramentas de
+desenvolvedor, vá na aba \textbf{Rede} e marque \textbf{Desativar cache}; depois abra
+\url{http://127.0.0.1:5500}. Ao final, a mensagem deve ser
+\textbf{``Conectado à API e ao MariaDB.''} Se o problema aparecer, veja a Figura~\ref{fig:erro-cache}.
+\end{atencao}
+
+\passo{9}{Testar cada operação}
+\textbf{CRUD básico}: depois de cada ação, confira no phpMyAdmin com
 \texttt{SELECT id, nome, precoBase FROM servicos ORDER BY id DESC;}
-e confira nome, preço e ID. Recarregue a página.
-\item Edite o preço para 42,00 e a descrição. Confira que o ID é o mesmo e que
-o SELECT mostra o novo preço. Salve novamente sem alterar campos.
-\item Cadastre outro serviço de Artesanato e use o filtro. Confirme que filtrar
-não exclui registros: é apenas apresentação da lista consultada.
-\item Exclua o segundo serviço e confira a remoção no phpMyAdmin.
-\item Encerre e reinicie o Flask. O primeiro serviço deve continuar disponível.
-\item Pare o MariaDB, tente salvar e confira o erro dentro do modal.
-Não deve aparecer sucesso, nem surgir um registro no LocalStorage.
-Reinicie o MariaDB, salve e consulte o registro no phpMyAdmin.
+\begin{enumerate}
+\item \textbf{Cadastrar:} nome Oficina Web, categoria Tecnologia, bairro Centro, preço 35,50,
+telefone 48999990000 e descrição Criação de páginas. Se o navegador recusar a vírgula no
+preço, digite \texttt{35.50}.
+\item \textbf{Consultar:} clique em Recarregar; o card continua lá, com ``R\$ 35,50''.
+\item \textbf{Editar:} mude o preço para 42,00. O ID continua o mesmo e o SELECT mostra o novo preço.
+\item \textbf{Excluir:} cadastre um serviço de Artesanato e exclua-o. Confira a remoção no phpMyAdmin.
+\end{enumerate}
+
+\textbf{Robustez}: a tela não pode anunciar sucesso quando algo falha.
+\begin{enumerate}[resume]
+\item \textbf{Filtro:} cadastre outro serviço de Artesanato e filtre por Tecnologia. O card
+some da tela, mas continua no banco: filtrar é só apresentação.
+\item \textbf{Persistência:} pare o Flask com Ctrl+C, inicie de novo e recarregue a página.
+Os serviços continuam lá: os dados são do banco, não do processo Python.
+\item \textbf{Banco fora do ar:} pare o MariaDB no XAMPP e tente salvar. O erro aparece
+\textbf{dentro do modal}, que continua aberto com os dados digitados. Inicie o MariaDB de
+novo, salve e confira no phpMyAdmin.
 \end{enumerate}
 
 \begin{boxTeste}[O que entregar]
-Envie URL do repositório, evidências das quatro operações e um parágrafo:
-``O que mudou entre SQLite e MariaDB? Por que o frontend continua usando HTTP?''
-Inclua um SELECT de comprovação e uma captura da falha controlada do banco.
-Não inclua o arquivo .env nem senhas reais no repositório.
+URL do repositório, evidências das quatro operações, um SELECT de comprovação e uma
+captura da falha controlada do banco (teste 7). Inclua um parágrafo respondendo:
+``O que mudou entre SQLite e MariaDB? Por que o frontend continua usando as mesmas rotas?''
+Não inclua o arquivo .env nem senhas no repositório.
 \end{boxTeste}
-
-\section{Migração opcional: trazer os registros do SQLite}
-Trocar o backend não copia automaticamente os dados antigos. Faça esta etapa
-\textbf{antes de cadastrar registros novos na Parte 2}, pois o destino deve estar vazio.
-Se você já realizou os testes anteriores, use outro banco vazio preparado pelo
-professor e ajuste DB\_NAME. Não apague seus registros apenas para executar a migração.
-
-\begin{enumerate}
-\item Pare as APIs e faça uma cópia do arquivo SQLite do Roteiro 05.
-Guarde a cópia com o nome \texttt{vitrine-origem.db} na pasta backend da Parte 2.
-\item Confira no phpMyAdmin que \texttt{servicos} no banco de destino tem zero linhas.
-\item Execute o script abaixo. Ele abre a origem somente para leitura, preserva IDs
-e usa uma única transação no destino. Se uma inserção falhar, desfaz o lote.
-\end{enumerate}
-\passo{4.1}{Baixar o script da migração opcional}
-Obtenha este arquivo somente se for realizar a migração de dados do SQLite.
-\textbf{Salvar em:} \path{roteiro-6/parte-2/backend/migrar_sqlite.py}.
-\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2/backend/migrar_sqlite.py}{\faGithub\ Abrir migrar\_sqlite.py no GitHub}\par
-\tcbinputlisting{janela,listing file={parte-2/backend/migrar_sqlite.py},
-title={\pontosJanela\detokenize{backend/migrar_sqlite.py}},listing options={style=py}}
-
-\begin{saida}[Windows — no backend da Parte 2]
-python migrar_sqlite.py vitrine-origem.db
-\end{saida}
-No Linux/macOS, use \path{python3} com os mesmos argumentos.
-Compare a quantidade de registros e amostras de ID/nome/preço nos dois bancos.
-Depois inicie a API MariaDB e abra a Vitrine. Rodar a importação de novo deve
-recusar o destino ocupado. Não use a aplicação durante a migração.
-Registros com valores incompatíveis com o novo esquema devem ser revisados antes
-em uma cópia; um erro não deve ser resolvido descartando dados silenciosamente.
-
-\section{Desafio complementar: relacionar serviços e categorias}
-Agora que o CRUD está funcionando, desenhe a evolução: uma categoria possui
-vários serviços. Proponha \texttt{categoria\_id} com chave estrangeira,
-consulta com JOIN e opções de formulário carregadas de \path{/api/categorias}.
-Explique o que deve acontecer ao tentar excluir uma categoria ainda utilizada.
-\textbf{Essa relação é um desafio, não uma dependência do código desta aula.}
 
 \begin{checklist}
 \begin{itemize}
-\item[\caixaMarcar] As quatro operações da Vitrine estão persistindo no MariaDB.
-\item[\caixaMarcar] Mantive endpoints, nomes dos campos e separação em camadas.
-\item[\caixaMarcar] Sei diferenciar servidor de frontend, Flask, Apache e MariaDB.
-\item[\caixaMarcar] Uma falha do banco aparece como erro, sem gravação local silenciosa.
-\item[\caixaMarcar] Se migrei dados, preservei a origem e conferi o destino.
+\item[\caixaMarcar] As quatro operações da Vitrine estão gravando no MariaDB.
+\item[\caixaMarcar] As rotas e os nomes dos campos são os mesmos do Roteiro 05.
+\item[\caixaMarcar] Sei diferenciar o servidor do frontend, o Flask, o Apache e o MariaDB.
+\item[\caixaMarcar] Uma falha do banco aparece como erro, sem gravação no navegador.
+\item[\caixaMarcar] Não publiquei o arquivo .env nem credenciais reais.
 \end{itemize}
 \end{checklist}
+
+\section{Desafio complementar: relacionar serviços e categorias}
+Hoje cada serviço guarda a categoria como texto. Desenhe a evolução: uma categoria
+(tabela da Parte 1) possui vários serviços. Proponha a coluna \texttt{categoria\_id} com
+chave estrangeira, uma consulta com JOIN e um \texttt{<select>} preenchido por
+\path{/api/categorias}. Explique o que deve acontecer ao excluir uma categoria ainda usada
+por algum serviço. \textbf{É um desafio de projeto: o código desta aula não depende dele.}
+
+\appendix
+\section{Estudando em casa no Windows}\label{ap:windows2}
+O XAMPP e o phpMyAdmin funcionam igual. Use o PowerShell no terminal do VS Code e troque
+(versões para copiar no final de \href{\linkComandosDois}{\faGithub\ comandos-parte-2.md}):
+
+\begin{tabularx}{\textwidth}{P{0.42\textwidth}Y}
+\cabecalho \cab{Linux / macOS} & \cab{Windows (PowerShell)} \\
+\texttt{python3 \ldots} & \texttt{python \ldots}\ \ (se não existir: \texttt{py -3 \ldots}) \\
+\texttt{cp .env.example .env} & \texttt{Copy-Item .env.example .env} \\
+\texttt{mkdir -p \ldots/js/\{services,views,utils\}} & \texttt{mkdir} uma vez para cada pasta \\
+\texttt{lsof -nP -iTCP:5000 -sTCP:LISTEN} & \texttt{netstat -ano | findstr :5000} \\
+\end{tabularx}
+
+\section{Problemas comuns}\label{ap:problemas2}
+Os comandos citados aqui estão em \href{\linkComandosDois}{\faGithub\ comandos-parte-2.md}.
+
+\subsection*{A tela não grava: o formulário só fica vazio}
+\textbf{Sintoma:} você preenche o modal, clica em salvar, o formulário volta vazio e nada
+aparece no banco. O endereço ganha um \texttt{?} no final (\texttt{127.0.0.1:5500/?}) e a
+mensagem azul ``Inicie o Flask e o MariaDB\ldots'' nunca muda.
+
+\textbf{Causa:} o navegador está usando o \texttt{main.js} da Parte 1, guardado em cache.
+Ele procura o formulário de categorias, que não existe nesta página, e para com o erro
+\texttt{form.addEventListener} no console. Sem o JavaScript, o botão envia o formulário do
+jeito padrão do HTML: a página recarrega e os campos voltam vazios.
+
+\begin{figure}[!ht]
+\centering
+\fbox{\includegraphics[width=0.75\linewidth]{figures/erro-cache-parte2.png}}
+\caption{Cache da Parte 1: o endereço termina em \texttt{?}, a mensagem inicial não muda
+e o console mostra \texttt{TypeError} em \texttt{main.js:28}.}
+\label{fig:erro-cache}
+\end{figure}
+
+\textbf{Solução:} abra as ferramentas de desenvolvedor (Chrome: Cmd+Option+J ou Ctrl+Shift+J;
+Safari: Cmd+Option+C), vá na aba \textbf{Rede}, marque \textbf{Desativar cache} e recarregue.
+No Safari, também funciona \textbf{Desenvolver \seta Esvaziar Caches} (Option+Cmd+E).
+A mensagem deve mudar para ``Conectado à API e ao MariaDB.''
+
+\subsection*{Outros problemas}
+\begin{itemize}
+\item \textbf{404 em \texttt{/api/servicos}:} a API que está rodando é a da Parte 1. Pare-a
+e inicie o \texttt{app.py} de \path{parte-2/backend}.
+\item \textbf{404 ao abrir \url{http://127.0.0.1:5500}:} o terminal 2 foi iniciado na pasta
+errada. Entre em \path{parte-2/frontend} e inicie de novo.
+\item \textbf{\texttt{cp: .env.example: No such file or directory}:} você está na pasta
+errada (confira com \texttt{pwd}) ou o modelo foi renomeado. Para recriar o modelo a partir
+do \texttt{.env}: \texttt{cp .env .env.example}.
+\item \textbf{\texttt{Table 'progweb2\_mariadb.servicos' doesn't exist}:} execute o passo 2.
+\item \textbf{\texttt{Connection refused} / HTTP 503:} o MariaDB está parado no XAMPP.
+\item \textbf{\texttt{Access denied}:} usuário ou senha do \texttt{.env} diferentes dos criados na Parte 1.
+\item \textbf{\texttt{ModuleNotFoundError} / Anaconda (\texttt{(base)} no prompt):} instale
+com \texttt{python3 -m pip install -r requirements.txt} no mesmo terminal em que a API vai rodar.
+\item \textbf{Duas APIs na porta 5000:} uma API antiga continua aberta. Encerre com Ctrl+C
+ou use o PID mostrado pelo \texttt{lsof}: \texttt{kill <PID>}.
+\item \textbf{macOS: \texttt{ControlCenter} na porta 5000:} é o Receptor AirPlay. Desative em
+Ajustes do Sistema \seta Geral \seta AirDrop e Handoff.
+\item \textbf{O preço não aceita vírgula:} o campo é numérico e alguns navegadores só
+aceitam ponto. Digite \texttt{35.50}.
+\end{itemize}
+
+\section{Migração opcional: trazer os serviços do SQLite}\label{ap:migracao}
+Trocar o backend não copia os dados antigos. O script \texttt{migrar\_sqlite.py} copia os
+serviços do \texttt{vitrine.db} do Roteiro 05 para a tabela \texttt{servicos} do MariaDB.
+
+\begin{enumerate}
+\item \textbf{Tenha o arquivo de origem.} O \texttt{vitrine.db} não vai para o GitHub: ele é
+criado na primeira vez que a API do Roteiro 05 roda. Se ele não existir em
+\path{roteiro-5/exercicio-roteiro5/backend/}, rode aquela API uma vez e pare.
+\item \textbf{Faça uma cópia} com o nome \texttt{vitrine-origem.db} na pasta
+\path{roteiro-6/parte-2/backend/}. O script nunca altera a origem, mas trabalhar na cópia é mais seguro.
+\item \textbf{Esvazie a tabela de destino.} O script só importa para uma tabela vazia. Se você
+já fez os testes do passo 9, execute no phpMyAdmin \texttt{DELETE FROM servicos;} (os
+serviços de teste serão apagados).
+\item \textbf{Pare a API da Parte 2} (Ctrl+C), baixe o script e execute-o na pasta \texttt{backend}:
+\end{enumerate}
+
+\noindent\href{\repoParteDois/backend/migrar_sqlite.py}{\faGithub\ \texttt{migrar\_sqlite.py}}
+\begin{saida}[Terminal]
+python3 migrar_sqlite.py vitrine-origem.db
+\end{saida}
+O script preserva os IDs e grava tudo numa única transação: se um registro falhar, nada é
+importado. Compare a quantidade de registros nos dois bancos e inicie a API de novo.
+\tcbinputlisting{janela,listing file={parte-2/backend/migrar_sqlite.py},
+title={\pontosJanela\detokenize{backend/migrar_sqlite.py}},listing options={style=py}}
+
 \section*{Referências oficiais}
 \begin{itemize}
-\item \url{https://www.apachefriends.org/faq_windows}
+\item \url{https://www.apachefriends.org/faq_linux.html}
 \item \url{https://pymysql.readthedocs.io/en/latest/user/examples.html}
-\item \url{https://pymysql.readthedocs.io/en/latest/modules/connections.html}
 \end{itemize}

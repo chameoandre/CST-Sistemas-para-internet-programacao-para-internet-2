@@ -167,8 +167,45 @@ title={\pontosJanela\detokenize{backend/db.py}},listing options={style=py}}
 Os blocos \texttt{with} fecham cursor e conexão mesmo quando ocorre um erro.
 \end{conceito}
 
-\textbf{\path{app.py}} tem as rotas. Leia nesta ordem: status, validação,
-GET, POST, PUT e DELETE.
+\textbf{\path{app.py}} tem as rotas da API. Use as duas tabelas abaixo como mapa
+para ler o arquivo: cada linha corresponde a uma função do código.
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{P{0.23\textwidth}P{0.27\textwidth}YP{0.15\textwidth}}
+\cabecalho \cab{Método e rota} & \cab{Função em app.py} & \cab{SQL executado} & \cab{Respostas} \\
+\texttt{GET /api/status} & \texttt{verificar\_status()} & \texttt{SELECT 1} (testa a conexão) & 200 \\
+\texttt{GET /api/categorias} & \texttt{listar\_categorias()} & \texttt{SELECT id, nome \ldots\ ORDER BY id DESC} & 200 \\
+\texttt{POST /api/categorias} & \texttt{cadastrar\_categoria()} & \texttt{INSERT INTO categorias \ldots} & 201, 422, 409 \\
+\texttt{PUT /api/categorias/<id>} & \texttt{atualizar\_categoria(id)} & \texttt{SELECT \ldots\ FOR UPDATE}, depois \texttt{UPDATE} & 200, 404, 422, 409 \\
+\texttt{DELETE /api/categorias/<id>} & \texttt{excluir\_categoria(id)} & \texttt{DELETE FROM categorias \ldots} & 204, 404 \\
+\end{tabularx}
+
+\vspace{3pt}
+{\footnotesize\color{suave}Códigos HTTP: 200 OK · 201 criado · 204 sem conteúdo · 400 JSON inválido ·
+404 não encontrado · 409 conflito (duplicado) · 415 tipo de conteúdo errado · 422 dados inválidos ·
+503 banco indisponível.}
+
+\vspace{6pt}
+\begin{tabularx}{\textwidth}{P{0.25\textwidth}YP{0.17\textwidth}}
+\cabecalho \cab{Função de apoio} & \cab{O que faz} & \cab{Resposta} \\
+\texttt{ler\_nome()} & Lê o JSON e valida o nome (1 a 80 caracteres). Usada pelo POST e pelo PUT. & 422 se inválido \\
+\texttt{tratar\_integridade()} & Nome repetido (\texttt{UNIQUE}) no INSERT ou no UPDATE. & 409 \\
+\texttt{tratar\_banco()} & Qualquer falha do MariaDB, em qualquer rota. & 503 \\
+\texttt{tratar\_json()} & Corpo da requisição não é um JSON válido. & 400 \\
+\texttt{tratar\_tipo()} & Requisição sem \texttt{Content-Type: application/json}. & 415 \\
+\end{tabularx}
+\end{center}
+
+\begin{dica}{Documente assim a API do seu projeto}
+Toda API deve ter uma tabela como esta: método, rota, função, o que acontece no banco e
+as respostas possíveis. Ela ajuda quem vai usar ou manter o código e é parte importante da
+documentação de um projeto, como o seu TCC. Pratique desde já: mantenha a tabela
+atualizada sempre que criar ou mudar uma rota.
+\end{dica}
+
+Leia o código nesta ordem: tratamento de erros, status, validação, GET, POST, PUT e DELETE.
 \tcbinputlisting{janela,listing file={parte-1/backend/app.py},
 title={\pontosJanela\detokenize{backend/app.py}},listing options={style=py}}
 
@@ -255,7 +292,60 @@ Do mesmo jeito do passo 5, salve cada arquivo na pasta indicada dentro de
 \end{tabularx}
 
 \subsection*{Lendo o frontend}
-Leia na ordem em que um dado chega à tela: página, utilitário, serviço, view e entrada.
+Assim como no backend, use as tabelas abaixo como mapa. A primeira lista as funções de cada
+arquivo, agrupadas por camada; a segunda mostra os eventos da tela que disparam essas funções.
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{P{0.35\textwidth}YP{0.22\textwidth}}
+\cabecalho \cab{Função} & \cab{Papel} & \cab{Chamada por} \\
+\rowcolor{azul!8}\multicolumn{3}{l}{\textbf{utils/formatters.js} — utilitário (não acessa o DOM nem a API)} \\
+\texttt{escapeHtml(valor)} & Troca \texttt{\& < > " '} por entidades, para o nome aparecer como texto. & \texttt{renderizarCategorias} \\
+\rowcolor{azul!8}\multicolumn{3}{l}{\textbf{services/categoriaService.js} — comunicação HTTP com a API} \\
+\texttt{requisitar(caminho, metodo, dados)} \newline {\footnotesize\color{suave}interna, não exportada} & Faz o \texttt{fetch}, envia JSON, trata a resposta 204 e transforma erros HTTP em exceção. & as três funções abaixo \\
+\texttt{obterCategorias()} & \texttt{GET /api/categorias} & \texttt{atualizarLista} \\
+\texttt{salvarCategoria(id, nome)} & Sem \texttt{id}: \texttt{POST}. Com \texttt{id}: \texttt{PUT /api/categorias/<id>}. & evento \textit{submit} \\
+\texttt{removerCategoria(id)} & \texttt{DELETE /api/categorias/<id>} & clique em Excluir \\
+\end{tabularx}
+\end{center}
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{P{0.35\textwidth}YP{0.22\textwidth}}
+\cabecalho \cab{Função} & \cab{Papel} & \cab{Chamada por} \\
+\rowcolor{azul!8}\multicolumn{3}{l}{\textbf{views/categoriaView.js} — apresentação (só mexe no DOM)} \\
+\texttt{renderizarCategorias(categorias)} & Monta as linhas da tabela, com os botões Editar e Excluir. & \texttt{atualizarLista} \\
+\texttt{exibirMensagem(texto, tipo)} & Mostra o alerta de sucesso ou de erro no topo da página. & \texttt{main.js} \\
+\rowcolor{azul!8}\multicolumn{3}{l}{\textbf{main.js} — entrada: liga a tela ao serviço e à view} \\
+\texttt{limparFormulario()} & Esvazia o formulário e volta ao modo cadastro. & \textit{submit}, Cancelar, Excluir \\
+\texttt{atualizarLista()} & Busca as categorias na API e redesenha a tabela; devolve \texttt{true} ou \texttt{false}. & abertura da página, \textit{submit}, Recarregar, Excluir \\
+\end{tabularx}
+\end{center}
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{P{0.35\textwidth}Y}
+\cabecalho \cab{Evento (em main.js)} & \cab{O que acontece} \\
+Abertura da página & \texttt{atualizarLista()} consulta a API e preenche a tabela. \\
+\textit{submit} do formulário & \texttt{salvarCategoria()} grava (POST ou PUT), depois \texttt{limparFormulario()} e \texttt{atualizarLista()}. \\
+Clique em Cancelar edição & \texttt{limparFormulario()}. \\
+Clique em Recarregar & \texttt{atualizarLista()}. \\
+Clique em Editar (na tabela) & Copia o ID e o nome para o formulário; o próximo \textit{submit} será um PUT. \\
+Clique em Excluir (na tabela) & Pede confirmação, chama \texttt{removerCategoria()} e \texttt{atualizarLista()}. \\
+\end{tabularx}
+\end{center}
+
+\begin{conceito}{Um único ouvinte para todos os botões da tabela}
+Os botões Editar e Excluir são recriados a cada \texttt{atualizarLista()}. Por isso
+\texttt{main.js} não registra um evento em cada botão: registra um só na tabela
+(\texttt{listaCategorias}) e descobre qual botão foi clicado por \texttt{data-acao} e
+\texttt{data-id}. Essa técnica se chama \textbf{delegação de eventos}.
+\end{conceito}
+
+Leia os arquivos na ordem em que um dado chega à tela: página, utilitário, serviço, view e entrada.
 
 \textbf{\path{index.html}}: o ID oculto do formulário distingue cadastro de
 edição. O Bootstrap vem por CDN e o JavaScript é carregado com \texttt{type="module"}.
