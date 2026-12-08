@@ -13,62 +13,97 @@ Python >= 3.9, MariaDB >= 10.3 (XAMPP) e acesso administrativo ao phpMyAdmin.
 Cada estudante/dupla usa seu banco local. O exemplo assume porta 3306.
 A conta de aplicação tem somente SELECT/INSERT/UPDATE/DELETE.
 
-1. Inicie MySQL/MariaDB no XAMPP e Apache para abrir `http://localhost/phpmyadmin/`.
-2. Como administrador, execute `sql/00-preparar-banco.sql` e `sql/01-categorias.sql`.
+1. Inicie MySQL/MariaDB e Apache no XAMPP e abra `http://localhost/phpmyadmin/`:
+   - **Linux (laboratório):** `sudo /opt/lampp/lampp start`
+   - **macOS:** abra o app **XAMPP** → aba **Manage Servers** → **Start** em MySQL e Apache
+   - **Windows (alternativa em casa):** **XAMPP Control Panel** → **Start** em MySQL e Apache
+2. Como administrador no phpMyAdmin, execute `sql/00-preparar-banco.sql` (no nível do servidor)
+   e `sql/01-categorias.sql` (no banco `progweb2_mariadb`).
    Para a Parte 2, execute também `sql/02-servicos.sql`.
 3. A senha nos exemplos é **didática, de uso local**. Combine a senha com o professor,
    ajuste o SQL antes de criar as contas e o `.env` de cada parte. Não use root na API.
    `CREATE USER IF NOT EXISTS` não muda senha de conta existente.
-4. Siga a sequência numerada do PDF: prepare primeiro somente as pastas.
-   A árvore apresenta a estrutura final, com o passo de obtenção de cada arquivo.
-   Em cada passo, use o link GitHub, baixe o arquivo e salve no destino indicado.
-   O `.env` é criado por cópia do `.env.example` e preenchido localmente.
+4. Siga a sequência numerada do PDF: prepare primeiro as pastas do projeto e baixe os arquivos
+   em cada passo pelo GitHub, mantendo a estrutura indicada. O `.env` é criado por cópia do
+   `.env.example` e preenchido localmente. Os comandos prontos para copiar da Parte 1 estão em
+   [comandos-parte-1.md](comandos-parte-1.md).
 
-Os comandos abaixo são um resumo de execução. Antes da instalação, salve
-`backend/requirements.txt` pelo link do PDF; antes da cópia da configuração,
-salve `backend/.env.example`. Para iniciar a API, conclua também os passos de
-obtenção de `backend/db.py` e `backend/app.py`. Use o Python instalado no computador.
+Os comandos abaixo resumem a execução da **Parte 1**. Antes de conferir/instalar as bibliotecas,
+salve `backend/requirements.txt`, `backend/.env.example`, `backend/db.py` e `backend/app.py`
+conforme os passos do PDF. Use o Python já instalado no computador.
 
-### Windows (PowerShell, a partir da raiz da UC)
+### Linux (laboratório) e macOS (a partir da raiz da UC)
+
+Entre no backend e **teste primeiro se as bibliotecas já estão instaladas**:
+
+```sh
+cd roteiro-6/parte-1/backend
+python3 -c "import flask, flask_cors, pymysql, dotenv; print('Bibliotecas OK')"
+```
+
+Execute a instalação **somente se o teste acima falhar** (`ModuleNotFoundError`):
+
+```sh
+python3 -m pip install -r requirements.txt
+```
+
+Crie o `.env` a partir do modelo e ajuste as credenciais, se necessário:
+
+```sh
+cp .env.example .env
+```
+
+A partir daqui, mantenha **dois terminais abertos ao mesmo tempo** (um para a API e outro para o frontend):
+
+**Terminal 1 — API (na pasta `roteiro-6/parte-1/backend`, não feche):**
+
+```sh
+python3 app.py
+```
+
+**Terminal 2 — Frontend (abra um segundo terminal na raiz da UC):**
+
+```sh
+cd roteiro-6/parte-1/frontend
+ls
+python3 -m http.server 5500 --bind 127.0.0.1
+```
+
+O `ls` deve listar `index.html` (confirmação de que o servidor está na pasta certa).
+
+### Windows (alternativa — PowerShell, a partir da raiz da UC)
+
+No Windows, inicie MySQL e Apache pelo **XAMPP Control Panel** e use `python` no lugar de `python3`
+(se `python` não existir, substitua por `py -3` em todos os comandos Python):
 
 ```powershell
 cd roteiro-6/parte-1/backend
-python -m pip install -r requirements.txt
-Copy-Item .env.example .env
+python -c "import flask, flask_cors, pymysql, dotenv; print('Bibliotecas OK')"
 ```
 
-Edite `.env` com a configuração do banco e inicie:
+Somente se o teste acima falhar:
 
 ```powershell
+python -m pip install -r requirements.txt
+```
+
+Crie o `.env`, ajuste as credenciais se necessário e inicie a API no **Terminal 1** (não feche):
+
+```powershell
+Copy-Item .env.example .env
 python app.py
 ```
 
-Se `python` não existir no Windows, substitua-o por `py -3` em todos os comandos Python.
-Em outro terminal, na raiz da UC:
+Em um **segundo terminal (Terminal 2)**, a partir da raiz da UC, sirva o frontend:
 
 ```powershell
 cd roteiro-6/parte-1/frontend
 python -m http.server 5500 --bind 127.0.0.1
 ```
 
-### Linux/macOS (alternativa)
-
-```sh
-cd roteiro-6/parte-1/backend
-python3 -m pip install -r requirements.txt
-cp .env.example .env
-```
-
-Edite `.env`; inicie `python3 app.py`. Em outro terminal, na raiz da UC:
-
-```sh
-cd roteiro-6/parte-1/frontend
-python3 -m http.server 5500 --bind 127.0.0.1
-```
-
 Abra `http://127.0.0.1:5500`. O CORS autoriza frontend local na porta 5500.
 Para a Parte 2, pare os servidores da Parte 1 e repita com a pasta `parte-2`.
-Ao trocar de parte na mesma URL, use Ctrl+Shift+R para recarregar sem cache.
+Ao trocar de parte na mesma URL, use Ctrl+Shift+R (Cmd+Shift+R no macOS) para recarregar sem cache.
 O status `http://127.0.0.1:5000/api/status` executa SELECT real no banco.
 
 ## Comprovar o aprendizado

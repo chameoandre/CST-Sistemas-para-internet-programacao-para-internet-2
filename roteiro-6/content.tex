@@ -1,3 +1,5 @@
+\newcommand{\linkComandos}{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/comandos-parte-1.md}
+\newcommand{\repoParteUm}{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1}
 \capaRoteiro{\faDatabase}{Meu primeiro CRUD com MariaDB}{Parte 1 — Da teoria de banco de dados para um cadastro que funciona}
   {\chip{\faServer}{Flask + MariaDB}\hspace{4pt}
    \chip{\faCode}{CRUD completo}\hspace{4pt}
@@ -14,33 +16,34 @@
 \end{boxObjetivos}
 \begin{mapaAula}
 \etapaMapa{azulMedio}{1}{Entender}{O caminho de um registro (Seção~\ref{sec:contexto})}
-\etapaMapa{verdeVivo}{2}{Preparar}{XAMPP, tabela e conexão (Seção~\ref{sec:banco})}
-\etapaMapa{ambar}{3}{Implementar}{API e frontend modular (Seção~\ref{sec:codigo})}
-\etapaMapa{roxo}{4}{Comprovar}{CRUD e persistência (Seção~\ref{sec:testes})}
+\etapaMapa{verdeVivo}{2}{Preparar o banco}{XAMPP e phpMyAdmin, passos 1 a 3 (Seção~\ref{sec:banco})}
+\etapaMapa{ambar}{3}{Montar}{API e tela, passos 4 a 8 (Seções~\ref{sec:projeto} e~\ref{sec:codigo})}
+\etapaMapa{roxo}{4}{Comprovar}{Tela, CRUD e persistência, passos 9 e 10 (Seção~\ref{sec:testes})}
 \end{mapaAula}
+
 \section{Onde este roteiro se encaixa}\label{sec:contexto}
 \trilhaRoteiros{6}
 
-No Roteiro 04, você organizou o JavaScript em camadas. No Roteiro 05, usou
-Fetch e Flask, incluindo persistência SQLite na Vitrine. Agora usamos um
-\textbf{servidor MariaDB}, já disponível no XAMPP do laboratório.
-Começaremos com um problema menor: cadastrar categorias de serviços, como
-Tecnologia, Alimentação e Artesanato. Uma categoria terá apenas \textbf{id e nome}.
+No Roteiro 05, você usou Fetch e Flask com persistência SQLite na Vitrine.
+Agora o Flask vai conversar com um \textbf{servidor MariaDB}, o mesmo que o XAMPP
+inicia no laboratório e em casa. Começaremos com um problema pequeno: cadastrar
+categorias de serviços (Tecnologia, Alimentação, Artesanato\ldots), cada uma com
+apenas \textbf{id e nome}.
 
 \begin{conceito}{Quem conversa com quem?}
 O navegador envia HTTP ao Flask. O Flask valida os dados e envia SQL ao MariaDB.
 O banco responde ao Flask, que devolve JSON ao navegador.
 \textbf{A senha do banco fica somente no backend.}
-XAMPP inicia o MariaDB; o servidor HTTP da nossa API continua sendo o Flask.
+O XAMPP só inicia o MariaDB e o Apache (que serve o phpMyAdmin); a nossa API continua sendo o Flask.
 \end{conceito}
 
-\begin{boxCroqui}[A tela que vamos construir]
-CATEGORIAS DE SERVIÇOS
-Nome da categoria: [Tecnologia                    ]
-[Salvar]  [Cancelar edição]  [Recarregar]
-ID | Nome        | Ações
- 1 | Tecnologia  | [Editar] [Excluir]
-\end{boxCroqui}
+\begin{figure}[!ht]
+\centering
+\fbox{\includegraphics[width=0.62\linewidth]{figures/tela-final-categorias.png}}
+\caption{A tela ao final do roteiro: cada linha da tabela é um registro gravado no MariaDB,
+ com botões para editar e excluir.}
+\label{fig:tela-final}
+\end{figure}
 
 \renewcommand{\arraystretch}{1.4}
 \begin{tabularx}{\textwidth}{RYYY}
@@ -51,336 +54,355 @@ Editar & PUT & UPDATE & Mesmo ID, novo nome \\
 Excluir & DELETE & DELETE & Registro removido \\
 \end{tabularx}
 
-\begin{dica}{Uma primeira aula que cabe em etapas}
-Sugestão: 30 minutos de preparação e SQL, 50 de API, 60 de interface e 40 de testes
-em dupla. Faça os checkpoints antes de seguir. Se necessário, distribua a prática
-em dois encontros. O código completo está nos arquivos que acompanham o roteiro.
+\begin{dica}{Antes de começar}
+Os comandos deste roteiro são para o terminal do \textbf{Linux} (laboratório) e
+também funcionam no \textbf{macOS}. Estudando em casa no Windows? Os equivalentes
+estão no Apêndice~\ref{ap:windows}. Se algo der errado, consulte primeiro os
+problemas comuns no Apêndice~\ref{ap:problemas}.
+
+\textbf{Para copiar e colar:} todos os comandos do terminal estão na página
+\href{\linkComandos}{\faGithub\ comandos-parte-1.md}, um por bloco, com botão \textbf{Copiar}.
+Prefira copiar de lá a copiar do PDF.
 \end{dica}
 
-\begin{repositorio}{Arquivos desta prática no GitHub}
-Abra a \href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/tree/main/roteiro-6/parte-1}{pasta da Parte 1}
-e a \href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/tree/main/roteiro-6/sql}{pasta de scripts SQL}.
-Para obter um arquivo, abra-o e clique em \textbf{Download raw file}
-(ícone de download na barra do arquivo). Se o botão estiver em um menu,
-abra o menu de ações do arquivo. Também é possível usar \textbf{Raw} e
-\textbf{Salvar como}, mantendo o nome e a extensão originais.
-Siga os passos na ordem em que aparecem. Em cada passo, baixe somente o
-arquivo indicado pelo link do GitHub e salve-o no caminho informado.
-A árvore de pastas apresenta o \textbf{resultado ao final da atividade}; os
-marcadores entre colchetes indicam o passo em que cada arquivo será obtido.
-Os blocos de código servem para leitura e explicação do arquivo baixado.
-O arquivo local \texttt{.env} será criado por cópia do modelo no passo indicado.
-\end{repositorio}
+\section{Preparar o banco no XAMPP}\label{sec:banco}
+\passo{1}{Iniciar o XAMPP e abrir o phpMyAdmin}
+Inicie os serviços \textbf{MySQL/MariaDB} e \textbf{Apache} no XAMPP:
 
-\section{Preparar o banco do laboratório}\label{sec:banco}
-\passo{1.1}{Iniciar os serviços e abrir o phpMyAdmin}
-Abra o painel do XAMPP. Inicie o serviço \textbf{MySQL/MariaDB} e o
-\textbf{Apache}. Abra \url{http://localhost/phpmyadmin/}.
-Se o Apache estiver configurado na porta 8000, como na instalação local usada
-na captura deste roteiro, abra \url{http://localhost:8000/phpmyadmin/}.
-Essa é a porta do Apache; a porta do MariaDB continua sendo configurada
-separadamente no \texttt{DB\_PORT}.
-O Apache atende o phpMyAdmin; não é ele que executa nossa aplicação Python.
-Confirme a versão do MariaDB (10.3 ou superior), a porta e o acesso administrativo
-com o professor. Neste roteiro adotamos MariaDB local na porta 3306.
-Se a porta ou a senha forem diferentes, ajuste a configuração; não reinstale o XAMPP.
+\begin{tabularx}{\textwidth}{RY}
+\cabecalho \cab{Sistema} & \cab{Como iniciar} \\
+Linux (laboratório) & \texttt{sudo /opt/lampp/lampp start} \\
+macOS & App \textbf{XAMPP} em Aplicativos \seta aba \textbf{Manage Servers} \seta Start \\
+Windows (casa) & \textbf{XAMPP Control Panel} \seta Start em MySQL e Apache \\
+\end{tabularx}
 
-\passo{1.2}{Criar banco e usuário da aplicação}
-A Figura~\ref{fig:phpmyadmin-sql-servidor} mostra a tela de referência para
-executar o SQL preparatório. Observe o cabeçalho \textbf{Servidor: localhost}:
-neste momento, trabalhamos no nível do servidor, antes de escolher um banco.
+Depois abra \url{http://localhost/phpmyadmin/} no navegador.
+
+\passo{2}{Criar o banco e o usuário da aplicação}
+\begin{enumerate}
+\item No phpMyAdmin, clique em \textbf{Servidor: localhost} no cabeçalho
+(nenhum banco selecionado) e depois na aba \textbf{SQL}.
+\item Copie todo o conteúdo de \path{sql/00-preparar-banco.sql} (abaixo) e cole na área branca.
+\item Clique em \textbf{Executar} e confira as mensagens de sucesso.
+\item Atualize a árvore à esquerda: o banco \texttt{progweb2\_mariadb} deve aparecer.
+\end{enumerate}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\linewidth]{figures/phpmyadmin-sql-servidor.png}
-\caption{phpMyAdmin na aba SQL do servidor: a área branca recebe o código e
- o botão Executar fica no canto inferior direito do formulário.
- Captura da instalação local do XAMPP; a aparência pode variar no laboratório.}
+\includegraphics[width=0.9\linewidth]{figures/phpmyadmin-sql-servidor.png}
+\caption{Aba SQL no nível do servidor. A área branca recebe o código;
+ o botão Executar fica no canto inferior direito.}
 \label{fig:phpmyadmin-sql-servidor}
 \end{figure}
 
-\begin{enumerate}
-\item Abra o phpMyAdmin com a conta administrativa indicada pelo professor.
-Se algum banco estiver selecionado, clique em \textbf{Servidor: localhost}
-no cabeçalho para voltar ao nível do servidor.
-\item Clique na aba \textbf{SQL}, destacada na imagem.
-\item Abra o arquivo \path{roteiro-6/sql/00-preparar-banco.sql} pelo link abaixo,
-copie todo o conteúdo e cole na área branca do editor SQL.
-\item Clique em \textbf{Executar}, no canto inferior direito do formulário.
-\item Confira as mensagens de sucesso. Atualize a árvore de navegação à esquerda
-e procure o banco \texttt{progweb2\_mariadb}. No próximo passo, criaremos a tabela.
-\end{enumerate}
-
-O administrador prepara a estrutura e os usuários; a aplicação usará uma conta
-com permissões somente para o CRUD. Se a conta não permitir criar bancos ou
-usuários, solicite essa preparação ao professor antes de prosseguir.
-A senha abaixo é \textbf{um exemplo local de aula}, a ser combinada com o professor.
+Esse script é executado com a conta administrativa do XAMPP. Ele cria o banco e
+uma conta \texttt{progweb2} que \textbf{só pode} fazer SELECT, INSERT, UPDATE e
+DELETE: é essa conta que a API vai usar. A senha do exemplo é didática, de uso local.
 \manterJunto{15}
-\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/sql/00-preparar-banco.sql}{\faGithub\ Abrir 00-preparar-banco.sql no GitHub}\par
 \tcbinputlisting{janela,listing file={sql/00-preparar-banco.sql},
 title={\pontosJanela\detokenize{sql/00-preparar-banco.sql}},listing options={style=txt}}
 
-\passo{1.3}{Criar a primeira tabela}
-Execute o arquivo a seguir na aba SQL. \texttt{PRIMARY KEY} identifica uma linha;
-\texttt{AUTO\_INCREMENT} gera o ID. \texttt{NOT NULL} exige um valor e
-\texttt{UNIQUE} impede nomes duplicados segundo a comparação do banco.
-A aplicação também rejeita nomes vazios. \texttt{InnoDB} oferece transações.
+\passo{3}{Criar a tabela de categorias}
+Selecione o banco \texttt{progweb2\_mariadb}, abra a aba \textbf{SQL} e execute o arquivo abaixo.
+\texttt{PRIMARY KEY} identifica cada linha, \texttt{AUTO\_INCREMENT} gera o ID,
+\texttt{NOT NULL} exige um valor e \texttt{UNIQUE} impede nomes repetidos.
 \manterJunto{7}
-\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/sql/01-categorias.sql}{\faGithub\ Abrir 01-categorias.sql no GitHub}\par
 \tcbinputlisting{janela,listing file={sql/01-categorias.sql},
 title={\pontosJanela\detokenize{sql/01-categorias.sql}},listing options={style=txt}}
 
 \begin{boxTeste}[Checkpoint: estrutura pronta]
-Atualize a árvore do phpMyAdmin. Abra o banco \texttt{progweb2\_mariadb} e a tabela
-\texttt{categorias}. Confira as duas colunas e que a tabela está vazia.
-Execute \texttt{SELECT id, nome FROM categorias;} para comprovar.
+Execute \texttt{SELECT id, nome FROM categorias;}. A consulta deve funcionar e
+retornar zero linhas.
 \end{boxTeste}
 
-\section{Criar a API e a interface}\label{sec:codigo}
-\passo{2.1}{Preparar somente as pastas da atividade}
-Abra a pasta de trabalho da UC no VS Code. Dentro dela, crie a pasta
-\path{roteiro-6/parte-1/} e as subpastas \texttt{backend}, \texttt{frontend},
-\path{frontend/js/services}, \path{frontend/js/views} e \path{frontend/js/utils}.
-\textbf{Neste passo, prepare apenas as pastas.} Os arquivos serão baixados e
-salvos nos passos seguintes, usando os links que acompanham cada código.
+\section{Montar e iniciar a API}\label{sec:projeto}
+\passo{4}{Criar as pastas do projeto}
+Abra a pasta de trabalho da UC no VS Code e, no terminal integrado, crie toda a estrutura de uma vez:
+\begin{saida}[Terminal]
+mkdir -p roteiro-6/parte-1/backend
+mkdir -p roteiro-6/parte-1/frontend/js/{services,views,utils}
+\end{saida}
 
-\begin{arvore}[Estrutura final — o marcador indica quando obter cada arquivo]
+\begin{arvore}[Ao final da atividade, o projeto ficará assim]
 roteiro-6/parte-1/
 |-- backend/
-|   |-- requirements.txt             [2.2]
-|   |-- .env.example                 [2.3a]
-|   |-- .env                         [2.3b: copiar e configurar]
-|   |-- db.py                       [2.3c]
-|   |-- app.py                      [2.4]
+|   |-- requirements.txt  .env.example  .env  db.py  app.py
 |-- frontend/
-    |-- index.html                  [3.1]
+    |-- index.html
     |-- js/
-        |-- main.js                 [3.5]
-        |-- services/categoriaService.js  [3.3]
-        |-- views/categoriaView.js        [3.4]
-        |-- utils/formatters.js           [3.2]
+        |-- main.js
+        |-- services/categoriaService.js
+        |-- views/categoriaView.js
+        |-- utils/formatters.js
 \end{arvore}
 
-\begin{boxTeste}[O que deve existir agora?]
-No explorador do VS Code, confira as pastas vazias do projeto.
-A tabela acima é um mapa para consultar durante a atividade: cada número
-corresponde ao passo de mesmo número abaixo. Por exemplo, \texttt{app.py}
-será salvo somente no passo 2.4.
-\end{boxTeste}
+\passo{5}{Baixar os arquivos do backend}
+Clique em cada arquivo, use \textbf{Download raw file} (ícone de download na barra do
+arquivo no GitHub) e salve em \path{roteiro-6/parte-1/backend/}, mantendo o nome.
 
-\passo{2.2}{Baixar os requisitos e instalar as bibliotecas}
-Primeiro, obtenha o arquivo \texttt{requirements.txt} pelo link do GitHub abaixo.
-\manterJunto{4}
-\textbf{Salvar em:} \path{roteiro-6/parte-1/backend/requirements.txt}.
-\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/backend/requirements.txt}{\faGithub\ Abrir requirements.txt no GitHub}\par
-\tcbinputlisting{janela,listing file={parte-1/backend/requirements.txt},
-title={\pontosJanela\detokenize{backend/requirements.txt}},listing options={style=txt}}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{\textwidth}{P{0.36\textwidth}Y}
+\cabecalho \cab{Arquivo no GitHub} & \cab{Para que serve} \\
+\href{\repoParteUm/backend/requirements.txt}{\faGithub\ \texttt{requirements.txt}} & Lista das bibliotecas Python \\
+\href{\repoParteUm/backend/.env.example}{\faGithub\ \texttt{.env.example}} & Modelo da configuração do banco \\
+\href{\repoParteUm/backend/db.py}{\faGithub\ \texttt{db.py}} & Conexão com o MariaDB \\
+\href{\repoParteUm/backend/app.py}{\faGithub\ \texttt{app.py}} & Rotas da API \\
+\end{tabularx}
 
-Flask fornece as rotas HTTP; Flask-CORS autoriza o frontend local de outra porta;
-PyMySQL é o conector Python para MariaDB; python-dotenv carrega o arquivo local
-\texttt{.env}. Mesmo com ``MySQL'' no nome, o conector atende MariaDB.
-
-Com \texttt{requirements.txt} salvo em \texttt{backend}, abra o terminal
-integrado do VS Code. Use o Python 3.9 ou superior já instalado no computador.
-Os comandos a seguir partem da pasta de trabalho da UC:
-\begin{saida}[Windows — PowerShell]
-cd roteiro-6/parte-1/backend
-python -m pip install -r requirements.txt
-\end{saida}
-Se o Windows não reconhecer \texttt{python}, substitua-o por \texttt{py -3}
-em todos os comandos Python deste roteiro.
-\begin{saida}[Linux ou macOS — alternativa ao bloco Windows]
-cd roteiro-6/parte-1/backend
-python3 -m pip install -r requirements.txt
-\end{saida}
-Mantenha esse terminal na pasta \texttt{backend} para os passos de configuração
-e execução da API.
-
-\begin{dica}{Bibliotecas no laboratório}
-Se o professor já instalou as bibliotecas, salve o arquivo de requisitos e
-siga para o passo 2.3a. Se a instalação estiver bloqueada, peça ao professor
-para preparar as dependências no Python utilizado pela turma.
+\begin{dica}{Arquivos que começam com ponto}
+No Linux e no macOS, \texttt{.env.example} fica oculto no gerenciador de arquivos,
+mas aparece normalmente no VS Code.
 \end{dica}
 
-\passo{2.3a}{Baixar o modelo da configuração do banco}
-Baixe \texttt{.env.example} pelo link abaixo, mantendo esse nome, inclusive
-os pontos. Esse é o modelo distribuído no GitHub; a configuração usada pela
-sua aplicação será criada por cópia no próximo passo.
-\manterJunto{6}
-\textbf{Salvar em:} \path{roteiro-6/parte-1/backend/.env.example}.
-\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/backend/.env.example}{\faGithub\ Abrir .env.example no GitHub}\par
-\tcbinputlisting{janela,listing file={parte-1/backend/.env.example},
-title={\pontosJanela\detokenize{backend/.env.example — copiar para .env}},listing options={style=txt}}
-\passo{2.3b}{Criar a configuração local a partir do modelo}
-No mesmo terminal, dentro de \path{roteiro-6/parte-1/backend}, execute apenas
-o comando correspondente ao seu sistema:
-\begin{saida}[Windows — PowerShell]
-Copy-Item .env.example .env
-\end{saida}
-\begin{saida}[Linux ou macOS]
-cp .env.example .env
-\end{saida}
-Abra o arquivo \texttt{.env} que acabou de ser criado no VS Code. Ajuste host,
-porta, banco, usuário e senha conforme o phpMyAdmin. Ele é um \textbf{arquivo de
-texto de configuração da conexão}, mantido somente no seu computador.
-O arquivo \texttt{.env.example} continua sendo o modelo; edite os dados locais
-em \texttt{.env}. Esse é o arquivo da árvore que será criado por cópia, em vez
-de ser baixado pronto do GitHub.
-
-\passo{2.3c}{Baixar o módulo de conexão com o MariaDB}
-Obtenha agora o arquivo \texttt{db.py}. Ele lê a configuração que você acabou
-de preencher e fornece a conexão usada pela API.
+\subsection*{Lendo o backend}
+\textbf{\path{db.py}} lê o \texttt{.env} e abre a conexão com o MariaDB.
 \manterJunto{24}
-\textbf{Salvar em:} \path{roteiro-6/parte-1/backend/db.py}.
-\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/backend/db.py}{\faGithub\ Abrir db.py no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-1/backend/db.py},
 title={\pontosJanela\detokenize{backend/db.py}},listing options={style=py}}
 
 \begin{conceito}{Conexão, cursor e transação}
-\texttt{connect()} abre uma conexão. O cursor executa SQL e lê resultados.
+\texttt{connect()} abre uma conexão. O cursor executa SQL e lê resultados;
 \texttt{DictCursor} devolve dicionários com os nomes das colunas.
-\texttt{commit()} confirma as alterações. Ao fechar uma conexão sem confirmar,
-a transação pendente é descartada. Os blocos \texttt{with} fecham cursor e conexão,
-inclusive quando ocorre uma exceção.
+\texttt{commit()} confirma as alterações: sem ele, a transação é descartada ao fechar.
+Os blocos \texttt{with} fecham cursor e conexão mesmo quando ocorre um erro.
 \end{conceito}
 
-\passo{2.4}{Baixar a API com as quatro operações no Flask}
-Baixe \texttt{app.py} pelo link abaixo. Depois de salvá-lo, leia nesta ordem:
-status, validação, GET, POST, PUT
-e DELETE. Cada função de rota usa a conexão do passo anterior.
-\textbf{Não concatene os valores do formulário no SQL}: os marcadores
-\texttt{\%s} recebem os dados no segundo argumento de \texttt{execute()}.
-A tupla \texttt{(nome,)} tem vírgula porque contém um único elemento.
-\textbf{Salvar em:} \path{roteiro-6/parte-1/backend/app.py}.
-\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/backend/app.py}{\faGithub\ Abrir app.py no GitHub}\par
+\textbf{\path{app.py}} tem as rotas. Leia nesta ordem: status, validação,
+GET, POST, PUT e DELETE.
 \tcbinputlisting{janela,listing file={parte-1/backend/app.py},
 title={\pontosJanela\detokenize{backend/app.py}},listing options={style=py}}
 
-\begin{conceito}{Por que verificar a existência antes do UPDATE?}
-Salvar o mesmo nome de um registro existente também é uma operação válida.
-Uma atualização pode não alterar linhas por manter os valores atuais; isso não
-significa que o ID não existe. Por isso consultamos o ID antes de atualizar.
-O DELETE verifica quantas linhas realmente foram removidas.
+\begin{conceito}{Dois detalhes do SQL na API}
+\textbf{Nunca concatene valores do formulário no SQL.} Os marcadores \texttt{\%s}
+recebem os dados no segundo argumento de \texttt{execute()}; por isso a tupla
+\texttt{(nome,)} tem vírgula mesmo com um único elemento.
+O PUT consulta o ID antes de atualizar porque salvar o mesmo nome não altera
+nenhuma linha, e isso não significa que o ID não existe.
 \end{conceito}
 
-\passo{2.5}{Iniciar e testar a API antes de criar a tela}
-No terminal do backend, execute apenas o comando do seu sistema:
-\begin{saida}[Windows]
-python app.py
+\passo{6}{Conferir as bibliotecas e criar o arquivo \texttt{.env}}
+Primeiro verifique se as bibliotecas já estão instaladas no computador:
+\begin{saida}[Terminal]
+cd roteiro-6/parte-1/backend
+python3 -c "import flask, flask_cors, pymysql, dotenv; print('Bibliotecas OK')"
 \end{saida}
-\begin{saida}[Linux ou macOS]
+Se aparecer \texttt{Bibliotecas OK}, siga em frente. Se aparecer
+\texttt{ModuleNotFoundError}, instale o que falta e repita o teste:
+\begin{saida}[Terminal — somente se o teste falhar]
+python3 -m pip install -r requirements.txt
+\end{saida}
+As bibliotecas são o Flask (rotas HTTP), o Flask-CORS (libera o frontend da porta
+5500), o PyMySQL (conector Python para MariaDB) e o python-dotenv (lê o \texttt{.env}).
+
+Agora crie o seu \texttt{.env} a partir do modelo:
+\begin{saida}[Terminal]
+cp .env.example .env
+\end{saida}
+Abra o \texttt{.env} no VS Code: se você usou o script do passo 2 sem alterações,
+os valores já estão corretos.
+\manterJunto{6}
+\tcbinputlisting{janela,listing file={parte-1/backend/.env.example},
+title={\pontosJanela\detokenize{backend/.env — criado a partir do .env.example}},listing options={style=txt}}
+
+\begin{atencao}{O \texttt{.env} fica só no seu computador}
+Ele guarda a senha do banco e já está no \texttt{.gitignore}: nunca o envie ao GitHub.
+\texttt{DB\_PORT} é a porta do MariaDB (3306), não a do Apache.
+\end{atencao}
+
+\passo{7}{Iniciar e testar a API}
+\begin{saida}[Terminal 1 — API]
 python3 app.py
 \end{saida}
-Mantenha esse terminal aberto. Abra \url{http://127.0.0.1:5000/api/status} e
-\url{http://127.0.0.1:5000/api/categorias}. O status testa uma consulta real ao banco;
-a lista inicial deve ser \texttt{[]}. Se o terminal mostrar porta em uso, encerre
-com Ctrl+C somente a API anterior iniciada por você.
+Este é o \textbf{terminal 1}: deixe-o aberto enquanto usar a aplicação. No navegador, abra:
+\begin{itemize}
+\item \url{http://127.0.0.1:5000/api/status}: executa uma consulta real ao banco;
+\item \url{http://127.0.0.1:5000/api/categorias}: deve mostrar \texttt{[]} (lista vazia).
+\end{itemize}
 
-\passo{3.1}{Baixar a página HTML completa}
-O formulário usa ID oculto para distinguir cadastro e edição. Os IDs do HTML
-serão usados nos módulos JavaScript. Incluímos o CSS Bootstrap por CDN e o
-arquivo de entrada com \texttt{type="module"}.
-\textbf{Salvar em:} \path{roteiro-6/parte-1/frontend/index.html}.
-\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/frontend/index.html}{\faGithub\ Abrir index.html no GitHub}\par
+\begin{boxTeste}[Checkpoint: API conectada ao banco]
+As duas URLs respondem JSON e o status indica conexão com o MariaDB.
+\end{boxTeste}
+
+\begin{atencao}{Deu erro? Descubra se o problema é o banco ou a porta}
+Pare a API com Ctrl+C e, no mesmo terminal (pasta \texttt{backend}), rode um teste de cada vez.
+Copie os comandos de \href{\linkComandos}{\faGithub\ comandos-parte-1.md} (seção do passo 7).
+
+\textbf{Teste 1 — o banco.} Deve mostrar \texttt{Conexão OK}; se não, a mensagem
+mostra a causa (usuário, senha, banco ou MariaDB parado).
+\begin{saida}[Teste 1]
+python3 -c "from db import obter_conexao; obter_conexao(); print('Conexão OK')"
+\end{saida}
+\textbf{Teste 2 — a porta 5000.} Com a API parada, não deve mostrar nada; se mostrar,
+outro programa ocupa a porta (uma API antiga ou o AirPlay do macOS).
+\begin{saida}[Teste 2]
+lsof -nP -iTCP:5000 -sTCP:LISTEN
+\end{saida}
+Como resolver cada caso: Apêndice~\ref{ap:problemas}.
+\end{atencao}
+
+\section{Montar a tela}\label{sec:codigo}
+\passo{8}{Baixar os arquivos do frontend}
+Do mesmo jeito do passo 5, salve cada arquivo na pasta indicada dentro de
+\path{roteiro-6/parte-1/frontend/}.
+
+\begin{tabularx}{\textwidth}{P{0.40\textwidth}Y}
+\cabecalho \cab{Arquivo no GitHub} & \cab{Salvar em \texttt{frontend/}\ldots} \\
+\href{\repoParteUm/frontend/index.html}{\faGithub\ \texttt{index.html}} & \texttt{index.html} \\
+\href{\repoParteUm/frontend/js/main.js}{\faGithub\ \texttt{main.js}} & \texttt{js/main.js} \\
+\href{\repoParteUm/frontend/js/services/categoriaService.js}{\faGithub\ \texttt{categoriaService.js}} & \texttt{js/services/categoriaService.js} \\
+\href{\repoParteUm/frontend/js/views/categoriaView.js}{\faGithub\ \texttt{categoriaView.js}} & \texttt{js/views/categoriaView.js} \\
+\href{\repoParteUm/frontend/js/utils/formatters.js}{\faGithub\ \texttt{formatters.js}} & \texttt{js/utils/formatters.js} \\
+\end{tabularx}
+
+\subsection*{Lendo o frontend}
+Leia na ordem em que um dado chega à tela: página, utilitário, serviço, view e entrada.
+
+\textbf{\path{index.html}}: o ID oculto do formulário distingue cadastro de
+edição. O Bootstrap vem por CDN e o JavaScript é carregado com \texttt{type="module"}.
 \tcbinputlisting{janela,listing file={parte-1/frontend/index.html},
 title={\pontosJanela\detokenize{frontend/index.html}},listing options={style=html}}
 
-\passo{3.2}{Baixar o utilitário de apresentação}
-O nome digitado deve aparecer como texto, inclusive se contiver sinais de HTML.
-O utilitário é puro: recebe um valor e devolve texto escapado; não acessa o DOM.
+\textbf{\path{js/utils/formatters.js}}: escapa o nome para que ele apareça como
+texto, mesmo se contiver sinais de HTML.
 \manterJunto{6}
-\textbf{Salvar em:} \path{roteiro-6/parte-1/frontend/js/utils/formatters.js}.
-\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/frontend/js/utils/formatters.js}{\faGithub\ Abrir formatters.js no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-1/frontend/js/utils/formatters.js},
 title={\pontosJanela\detokenize{js/utils/formatters.js}},listing options={style=js}}
 
-\passo{3.3}{Baixar o serviço de comunicação HTTP}
-O serviço envia JSON e verifica \texttt{resposta.ok}. Fetch não transforma
-automaticamente HTTP 404, 409 ou 503 em exceção. A resposta 204 não tem corpo:
-por isso não chamamos \texttt{json()} nesse caso. Não usamos LocalStorage.
+\textbf{\path{js/services/categoriaService.js}}: faz as chamadas HTTP. Fetch não
+trata 404, 409 ou 503 como exceção, por isso o código verifica \texttt{resposta.ok}.
+A resposta 204 não tem corpo, então não chamamos \texttt{json()} nesse caso.
 \manterJunto{34}
-\textbf{Salvar em:} \path{roteiro-6/parte-1/frontend/js/services/categoriaService.js}.
-\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/frontend/js/services/categoriaService.js}{\faGithub\ Abrir categoriaService.js no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-1/frontend/js/services/categoriaService.js},
 title={\pontosJanela\detokenize{js/services/categoriaService.js}},listing options={style=js}}
 
-\passo{3.4}{Baixar a view da lista e das mensagens}
-A view cuida do DOM. Cada botão guarda o ID em \texttt{data-id}; o nome visível
-passa pelo utilitário de escape antes de entrar no HTML.
+\textbf{\path{js/views/categoriaView.js}}: monta a tabela e as mensagens. Cada
+botão guarda o ID em \texttt{data-id}.
 \manterJunto{21}
-\textbf{Salvar em:} \path{roteiro-6/parte-1/frontend/js/views/categoriaView.js}.
-\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/frontend/js/views/categoriaView.js}{\faGithub\ Abrir categoriaView.js no GitHub}\par
 \tcbinputlisting{janela,listing file={parte-1/frontend/js/views/categoriaView.js},
 title={\pontosJanela\detokenize{js/views/categoriaView.js}},listing options={style=js}}
 
-\passo{3.5}{Baixar o arquivo de entrada e conectar os eventos}
-O arquivo de entrada mantém a última lista em memória, preenche o formulário
-na edição e pede confirmação na exclusão. O botão Salvar fica desabilitado
-durante o envio. A tela só anuncia gravação depois de a API confirmar.
-\textbf{Salvar em:} \path{roteiro-6/parte-1/frontend/js/main.js}.
-\noindent\href{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-1/frontend/js/main.js}{\faGithub\ Abrir main.js no GitHub}\par
+\textbf{\path{js/main.js}}: conecta os eventos. Preenche o formulário na edição,
+pede confirmação na exclusão e só anuncia sucesso depois que a API confirma.
 \tcbinputlisting{janela,listing file={parte-1/frontend/js/main.js},
 title={\pontosJanela\detokenize{js/main.js}},listing options={style=js}}
 
-\passo{3.6}{Servir o frontend por HTTP}
-Abra outro terminal a partir da raiz da UC. Não abra o HTML com duplo clique.
-\begin{saida}[Windows — segundo terminal]
-cd roteiro-6/parte-1/frontend
-python -m http.server 5500 --bind 127.0.0.1
-\end{saida}
-No Linux/macOS, use \texttt{python3} nesse último comando.
-Abra \url{http://127.0.0.1:5500}. Também pode usar Live Server na porta 5500.
-O CORS da API autoriza \texttt{localhost:5500} e \texttt{127.0.0.1:5500}.
+\section{Abrir a tela e comprovar o CRUD}\label{sec:testes}
+\passo{9}{Abrir um segundo terminal e servir o frontend}
+A partir daqui, \textbf{dois terminais ficam abertos ao mesmo tempo}: um para a API
+e outro para a tela. Não feche o terminal da API. No VS Code, abra o segundo com o
+botão \textbf{+} do painel do terminal; os dois ficam listados à direita do painel.
 
-\section{Testar e explicar cada operação}\label{sec:testes}
+\begin{boxCroqui}[Dois terminais, dois servidores]
+TERMINAL 1: API (não feche)        TERMINAL 2: TELA
+pasta: parte-1/backend             pasta: parte-1/frontend
+$ python3 app.py                   $ python3 -m http.server 5500 ...
+Running on http://127.0.0.1:5000   Serving HTTP on 127.0.0.1 port 5500
+\end{boxCroqui}
+
+No \textbf{terminal 2}, a partir da pasta de trabalho da UC:
+\begin{saida}[Terminal 2]
+cd roteiro-6/parte-1/frontend
+ls
+python3 -m http.server 5500 --bind 127.0.0.1
+\end{saida}
+O \texttt{ls} deve listar \texttt{index.html}: é a confirmação de que você está na pasta certa.
+Abra \url{http://127.0.0.1:5500}: a tela deve ser a da Figura~\ref{fig:tela-final}, ainda com a tabela vazia. Se o navegador mostrar \textbf{404} e o terminal 2
+registrar \texttt{"GET / HTTP/1.1" 404}, o servidor foi iniciado na pasta errada:
+pare com Ctrl+C, entre em \texttt{frontend} e inicie de novo.
+Não abra o HTML com duplo clique: a API só aceita pedidos vindos da porta 5500.
+
+\passo{10}{Testar cada operação}
+\textbf{CRUD básico}: depois de cada ação, confira no phpMyAdmin com
+\texttt{SELECT id, nome FROM categorias ORDER BY id;}
 \begin{enumerate}
-\item Cadastre Tecnologia. Anote o ID mostrado na tabela e confira o mesmo registro
-no phpMyAdmin com \texttt{SELECT id, nome FROM categorias ORDER BY id;}.
-\item Cadastre Artesanato. Edite esse registro para Artesanato local.
-Confira que o nome mudou, mas o ID permaneceu igual.
-\item Salve novamente sem mudar o nome: deve funcionar. Cancele outra edição
-sem salvar e confira que o banco não mudou.
-\item Exclua Artesanato local, confirme e confira a remoção no phpMyAdmin.
-O próximo ID pode deixar uma lacuna: identificador não é contador de linhas.
-\item Tente cadastrar Tecnologia novamente: deve aparecer erro de duplicidade
-(HTTP 409), sem criar uma segunda linha.
-\item Recarregue a página. Encerre apenas o Flask com Ctrl+C, reinicie a API e
-confira que Tecnologia continua lá. O dado pertence ao banco, não ao processo Python.
-\item Pare o MariaDB no XAMPP, tente uma operação e leia a mensagem de erro.
-Reinicie o banco e use Recarregar. A tela não pode anunciar uma gravação local.
+\item \textbf{Cadastrar:} crie Tecnologia e Artesanato. Anote os IDs.
+\item \textbf{Consultar:} clique em Recarregar; as duas categorias continuam na tabela.
+\item \textbf{Editar:} mude Artesanato para Artesanato local. O nome muda, o ID não.
+\item \textbf{Excluir:} exclua Artesanato local. O próximo ID pode deixar uma lacuna:
+identificador não é contador de linhas.
 \end{enumerate}
 
-\begin{boxTeste}[Checkpoint: evidência do CRUD completo]
-Entregue quatro evidências identificadas como C, R, U e D, mais um SELECT no
-phpMyAdmin após reiniciar a API. Em dupla, um integrante opera e o outro explica
+\textbf{Robustez}: o sistema não pode anunciar sucesso quando algo falha.
+\begin{enumerate}[resume]
+\item \textbf{Duplicidade:} cadastre Tecnologia de novo. Deve aparecer erro
+(HTTP 409) e nenhuma linha nova no banco.
+\item \textbf{Persistência:} pare o Flask com Ctrl+C, inicie de novo e recarregue a
+página. Tecnologia continua lá: o dado é do banco, não do processo Python.
+\item \textbf{Banco fora do ar:} pare o MariaDB no XAMPP e tente cadastrar. A tela
+deve mostrar erro. Inicie o MariaDB de novo e clique em Recarregar.
+\end{enumerate}
+
+\begin{boxTeste}[O que entregar]
+Quatro evidências identificadas como C, R, U e D, mais um SELECT no phpMyAdmin
+feito depois de reiniciar a API. Em dupla, um integrante opera e o outro explica
 qual rota e qual SQL executam cada ação; depois troquem os papéis.
 \end{boxTeste}
-
-\subsection{Diagnóstico sem adivinhação}
-\begin{itemize}
-\item \textbf{Connection refused / HTTP 503:} confira serviço, host e porta do MariaDB.
-\item \textbf{Access denied:} confira usuário, senha e host da conta criada pelo administrador.
-\item \textbf{Unknown database / table does not exist:} execute os arquivos SQL na ordem.
-\item \textbf{ModuleNotFoundError:} instale os requisitos com o mesmo Python que executa a API.
-\item \textbf{API inacessível / erro de CORS:} confira Flask na porta 5000 e frontend HTTP na 5500.
-\end{itemize}
 
 \begin{checklist}
 \begin{itemize}
 \item[\caixaMarcar] Consigo identificar navegador, API, conector e servidor de banco.
 \item[\caixaMarcar] As quatro operações funcionam e são visíveis no phpMyAdmin.
-\item[\caixaMarcar] Validação e duplicidade aparecem como erro, sem falso sucesso.
+\item[\caixaMarcar] Duplicidade e banco parado aparecem como erro, sem falso sucesso.
 \item[\caixaMarcar] Os dados permanecem após reiniciar a API.
 \item[\caixaMarcar] Não publiquei o arquivo .env nem credenciais reais.
 \end{itemize}
 \end{checklist}
+
 \begin{dica}{Próximo passo}
-Na Parte 2, substituiremos o SQLite da Vitrine Comunitária pelo MariaDB,
-preservando os endpoints e os nomes dos campos que o frontend conhece.
+Na Parte 2, a Vitrine Comunitária troca o SQLite pelo MariaDB,
+mantendo os endpoints e os nomes dos campos que o frontend já conhece.
 \end{dica}
+
+\appendix
+\section{Estudando em casa no Windows}\label{ap:windows}
+O XAMPP e o phpMyAdmin funcionam igual (passos 1 a 3). Só os comandos do terminal mudam.
+Use o PowerShell no terminal do VS Code e troque (versões para copiar no final de
+\href{\linkComandos}{\faGithub\ comandos-parte-1.md}):
+
+\begin{tabularx}{\textwidth}{P{0.42\textwidth}Y}
+\cabecalho \cab{Linux / macOS} & \cab{Windows (PowerShell)} \\
+\texttt{python3 \ldots} & \texttt{python \ldots}\ \ (se não existir: \texttt{py -3 \ldots}) \\
+\texttt{cp .env.example .env} & \texttt{Copy-Item .env.example .env} \\
+\texttt{mkdir -p \ldots/js/\{services,views,utils\}} & \texttt{mkdir} uma vez para cada pasta (o PowerShell já cria as intermediárias) \\
+\texttt{cd parte-1/backend} & igual (o PowerShell aceita \texttt{/}) \\
+\texttt{lsof -nP -iTCP:5000 -sTCP:LISTEN} & \texttt{netstat -ano | findstr :5000} \\
+\end{tabularx}
+
+\section{Problemas comuns}\label{ap:problemas}
+Os comandos citados aqui também estão em \href{\linkComandos}{\faGithub\ comandos-parte-1.md}, prontos para copiar.
+\begin{itemize}
+\item \textbf{phpMyAdmin não abre:} confira se o Apache está iniciado no XAMPP. Se
+o Apache estiver configurado em outra porta, inclua-a no endereço, por exemplo
+\url{http://localhost:8000/phpmyadmin/}.
+\item \textbf{\texttt{externally-managed-environment} no pip:} o sistema bloqueou a
+instalação de bibliotecas. Chame o professor.
+\item \textbf{\texttt{ModuleNotFoundError} ao iniciar a API:} refaça o teste do passo 6;
+a instalação precisa usar o mesmo \texttt{python3} que executa a API.
+\item \textbf{Anaconda (\texttt{(base)} no início do prompt):} o terminal usa o Python
+do Anaconda. Instale com \texttt{python3 -m pip install -r requirements.txt} no mesmo
+terminal em que a API vai rodar; um \texttt{pip} solto pode instalar em outro Python.
+\item \textbf{\texttt{Connection refused} / HTTP 503:} o MariaDB está parado, ou
+host e porta do \texttt{.env} estão errados.
+\item \textbf{\texttt{Access denied}:} usuário ou senha do \texttt{.env} diferentes
+dos criados no passo 2.
+\item \textbf{\texttt{Unknown database} / \texttt{table doesn't exist}:} execute os
+scripts dos passos 2 e 3, nessa ordem.
+\item \textbf{\texttt{Address already in use}, ou duas APIs na porta 5000:} uma API
+antiga continua aberta em outro terminal. Encerre-a com Ctrl+C; se não encontrar o
+terminal, use o número da coluna PID mostrada pelo \texttt{lsof}: \texttt{kill <PID>}.
+\item \textbf{macOS: \texttt{ControlCenter} na porta 5000:} é o \emph{Receptor AirPlay},
+que responde no lugar do Flask (geralmente com 403). Desative-o em Ajustes do Sistema
+\seta Geral \seta AirDrop e Handoff e reinicie a API.
+\item \textbf{Erro de CORS / API inacessível:} a API precisa estar na porta 5000
+e o frontend em \url{http://127.0.0.1:5500}, servido pelo passo 9.
+\item \textbf{A tela mostra uma versão antiga:} recarregue sem cache com
+Ctrl+Shift+R (Cmd+Shift+R no macOS).
+\item \textbf{macOS com XAMPP-VM:} essa versão roda o MariaDB dentro de uma máquina
+virtual, fora de \texttt{127.0.0.1}. Prefira o instalador nativo do XAMPP para macOS.
+\end{itemize}
+
 \section*{Referências oficiais}
 \begin{itemize}
-\item \url{https://www.apachefriends.org/faq_windows}
-\item \url{https://pymysql.readthedocs.io/en/latest/user/installation.html}
+\item \url{https://www.apachefriends.org/faq_linux.html}
 \item \url{https://pymysql.readthedocs.io/en/latest/user/examples.html}
 \end{itemize}
