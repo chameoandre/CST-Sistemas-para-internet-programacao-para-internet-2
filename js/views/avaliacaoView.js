@@ -1,17 +1,24 @@
 /**
  * Camada de Visualização: Sistema Avaliativo Completo (Padrão PI-II adaptado para ProgWeb 2)
  *
- * - Visão Docente: Entregas por Roteiro (R01–R06), Lançamento A1–A4 (com rubricas),
- *   Fechamento & Exportação SIGAA + Publicação Controlada, Pesos Editáveis (A1–A4 e R01–R06),
- *   Turma (19 SIGAA ativos + 5 inativos) e Matriz Oficial de Rubricas.
- * - Visão Estudante: Confidencial ("Minhas Notas & Entregas" — apenas seus próprios dados
+ * Modelo avaliativo (sem Prova Teórica):
+ * - 100% composto pelos roteiros práticos implementados, entrega oficial no SIGAA
+ *   (Atividade 1 / Roteiro 03) e novos roteiros acompanhados pelo repositório GitHub
+ *   de cada estudante, com pesos iguais (= 1) por padrão e totalmente editáveis.
+ *
+ * - Visão Docente (5 sub-abas):
+ *   1. Entregas & Notas (matriz 19 ativos × roteiros + rubrica opcional + notificação)
+ *   2. Fechamento & SIGAA (planilha consolidada, TSV/CSV, publicação em 2 cliques e auditoria)
+ *   3. Roteiros & Pesos (pesos editáveis, origem SIGAA/GitHub, botão "+ Novo Roteiro")
+ *   4. Turma & Repositórios (19 ativos + 5 inativos + repositório GitHub principal por estudante)
+ *   5. Rubricas (matriz oficial formativa)
+ * - Visão Estudante: Confidencial ("Minhas Entregas & Notas" — apenas seus próprios dados
  *   e apenas itens já publicados pelo professor) + Matriz Oficial de Rubricas.
- * - Privacidade: nunca armazena notas/links/observações em arquivos públicos do repositório.
+ * - Privacidade: nunca armazena notas, repositórios, links ou observações em arquivos públicos.
  */
 
 import {
-  INSTRUMENTOS_AVALIACAO,
-  PESOS_INSTRUMENTOS_PADRAO,
+  ORIGENS_ROTEIRO,
   STATUS_ENTREGA_LISTA,
   STATUS_ENTREGA_MAP
 } from "../config/avaliacaoData.js";
@@ -19,18 +26,24 @@ import { MATRIZES_RUBRICA } from "../config/rubricasData.js";
 import {
   obterEstadoDocente,
   obterEstadoAluno,
+  obterRoteirosAtivos,
+  obterRoteirosNoCalculo,
+  gerarProximoIdRoteiro,
   carregarPainelDocente,
   carregarMinhasAvaliacoes,
   calcularFechamentoTurma,
   calcularFechamentoEstudante,
   salvarEntregaRoteiro,
   importarEntregasLote,
-  salvarNotaInstrumento,
-  salvarPesosAvaliacao,
+  salvarRoteirosAvaliacao,
+  adicionarNovoRoteiro,
+  removerRoteiroCustomizado,
   publicarAvaliacoes,
-  salvarStatusAlunoAvaliacao,
+  salvarDadosAlunoAvaliacao,
+  importarRepositoriosLote,
   notificarAvaliacaoIndividual,
   parsearLoteEntregas,
+  parsearLoteRepositorios,
   gerarTSVSigaa,
   gerarCSVSigaa,
   formatarNota,
@@ -52,7 +65,6 @@ let subabaAtual = 'entregas';
 let filtroRoteiro = 'todos';
 let filtroStatusEntrega = 'todos';
 let buscaEntrega = '';
-let buscaNotas = '';
 let matrizSelecionada = 'A4_ROTEIROS';
 let carregando = false;
 
@@ -82,6 +94,11 @@ function badgeStatusHtml(statusId, curto = false) {
   return `<span class="aval-status-pill ${info.classe}"><i class="${info.icone}"></i> ${escapeHtml(curto ? info.curto : info.rotulo)}</span>`;
 }
 
+function badgeOrigemHtml(origem) {
+  const meta = ORIGENS_ROTEIRO[origem] || ORIGENS_ROTEIRO.repositorio;
+  return `<span class="badge-pill ${meta.classe}" style="font-size: var(--fs-label);"><i class="${meta.icone} me-1"></i>${escapeHtml(meta.curto)}</span>`;
+}
+
 export function inicializarSistemaAvaliacao(deps = {}) {
   contextoHost = { ...contextoHost, ...deps };
   garantirModalContainer();
@@ -106,7 +123,6 @@ export async function atualizarAbaAvaliacao(forcarRecarga = false) {
       carregando = false;
     }
   } else if (isDoc) {
-    // Garante carga inicial rápida no primeiro acesso docente
     const est = obterEstadoDocente();
     if (!est.conectadoNuvem && !carregando) {
       carregando = true;
@@ -127,15 +143,81 @@ export async function atualizarAbaAvaliacao(forcarRecarga = false) {
 
 export function trocarSubAbaAvaliacao(novaSubaba) {
   const isDoc = Boolean(contextoHost.ehDocente());
-  const validasDoc = ['entregas', 'notas', 'fechamento', 'config', 'alunos', 'matriz'];
+  const alvo = novaSubaba === 'notas' ? 'entregas' : novaSubaba;
+  const validasDoc = ['entregas', 'fechamento', 'config', 'alunos', 'matriz'];
   const validasAl = ['minhas', 'matriz'];
 
   if (isDoc) {
-    subabaAtual = validasDoc.includes(novaSubaba) ? novaSubaba : 'entregas';
+    subabaAtual = validasDoc.includes(alvo) ? alvo : 'entregas';
   } else {
-    subabaAtual = validasAl.includes(novaSubaba) ? novaSubaba : 'minhas';
+    subabaAtual = validasAl.includes(alvo) ? alvo : 'minhas';
   }
   renderizarAbaAvaliacao();
+}
+
+function montarCardsPanorama(isDoc, estado) {
+  const rotsCalc = obterRoteirosNoCalculo(estado);
+  const rotsSigaa = rotsCalc.filter(r => r.origem === 'sigaa');
+  const rotsRepo = rotsCalc.filter(r => r.origem !== 'sigaa');
+  const pesosIguais = rotsCalc.length > 0 && rotsCalc.every(r => Number(r.peso) === Number(rotsCalc[0].peso));
+  const ativos = (estado.alunos || []).filter(a => a.ativo !== false);
+  const comRepo = ativos.filter(a => Boolean(urlSeguraEntrega(a.repoGithub))).length;
+
+  return `
+    <div class="row g-3 mb-4">
+      <div class="col-md-6 col-xl-3">
+        <div class="aval-inst-card h-100" style="border-top: 4px solid var(--accent-blue);">
+          <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+            <span class="badge-pill badge-pill-blue">100% PRÁTICO</span>
+            <span class="aval-peso-chip">${rotsCalc.length} roteiros</span>
+          </div>
+          <h3 class="font-outfit fs-body fw-bold text-heading mb-1">Roteiros &amp; Entregas</h3>
+          <p class="text-muted fs-small mb-0">
+            Sem avaliação teórica: toda a nota vem dos roteiros implementados (${pesosIguais ? 'pesos iguais por padrão' : 'pesos ponderados configurados'}).
+          </p>
+        </div>
+      </div>
+
+      <div class="col-md-6 col-xl-3">
+        <div class="aval-inst-card h-100" style="border-top: 4px solid var(--accent-emerald);">
+          <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+            <span class="badge-pill badge-pill-green">ENTREGA SIGAA</span>
+            <span class="aval-peso-chip">${rotsSigaa.length} item</span>
+          </div>
+          <h3 class="font-outfit fs-body fw-bold text-heading mb-1">${escapeHtml(rotsSigaa.length ? rotsSigaa.map(r => r.curto).join(', ') : 'Atividade SIGAA')}</h3>
+          <p class="text-muted fs-small mb-0">
+            Entrega oficial já registrada no SIGAA integrada diretamente à média com status, data e link de conferência.
+          </p>
+        </div>
+      </div>
+
+      <div class="col-md-6 col-xl-3">
+        <div class="aval-inst-card h-100" style="border-top: 4px solid var(--accent-purple);">
+          <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+            <span class="badge-pill badge-pill-purple">REPOSITÓRIO GITHUB</span>
+            <span class="aval-peso-chip">${isDoc ? `${comRepo}/${ativos.length} repos` : `${rotsRepo.length} roteiros`}</span>
+          </div>
+          <h3 class="font-outfit fs-body fw-bold text-heading mb-1">Acompanhamento por Repositório</h3>
+          <p class="text-muted fs-small mb-0">
+            Cada roteiro publicado no repositório GitHub do estudante entra na matriz e novos roteiros podem ser adicionados ao longo do semestre.
+          </p>
+        </div>
+      </div>
+
+      <div class="col-md-6 col-xl-3">
+        <div class="aval-inst-card h-100" style="border-top: 4px solid var(--accent-amber);">
+          <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+            <span class="badge-pill badge-pill-amber">FECHAMENTO SIGAA</span>
+            <span class="aval-peso-chip">MF &ge; 6,0</span>
+          </div>
+          <h3 class="font-outfit fs-body fw-bold text-heading mb-1">Média Ponderada Contínua</h3>
+          <p class="text-muted fs-small mb-0">
+            Roteiros sem nota ficam fora do denominador (média parcial), garantindo transparência sem notas inventadas.
+          </p>
+        </div>
+      </div>
+    </div>
+  `;
 }
 
 export function renderizarAbaAvaliacao() {
@@ -143,39 +225,22 @@ export function renderizarAbaAvaliacao() {
   if (!root) return;
 
   const isDoc = Boolean(contextoHost.ehDocente());
-  if (isDoc && !['entregas', 'notas', 'fechamento', 'config', 'alunos', 'matriz'].includes(subabaAtual)) {
+  if (isDoc && !['entregas', 'fechamento', 'config', 'alunos', 'matriz'].includes(subabaAtual)) {
     subabaAtual = 'entregas';
   } else if (!isDoc && !['minhas', 'matriz'].includes(subabaAtual)) {
     subabaAtual = 'minhas';
   }
 
   const estado = obterEstadoDocente();
-  const pesos = estado.pesos || PESOS_INSTRUMENTOS_PADRAO;
-
-  const cardsInstrumentos = `
-    <div class="row g-3 mb-4">
-      ${INSTRUMENTOS_AVALIACAO.map(inst => `
-        <div class="col-md-6 col-xl-3">
-          <div class="aval-inst-card h-100" style="border-top: 4px solid ${inst.cor};">
-            <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-              <span class="badge-pill" style="${inst.badgeStyle}">INSTRUMENTO ${inst.codigo}</span>
-              <span class="aval-peso-chip">${pesos[inst.id]}%</span>
-            </div>
-            <h3 class="font-outfit fs-body fw-bold text-heading mb-1">${escapeHtml(inst.nome)}</h3>
-            <p class="text-muted fs-small mb-0">${escapeHtml(inst.resumo)}</p>
-          </div>
-        </div>
-      `).join('')}
-    </div>
-  `;
+  const cardsPanorama = montarCardsPanorama(isDoc, estado);
 
   if (!isDoc) {
     root.innerHTML = `
       ${montarCabecalhoAba(false, estado)}
-      ${cardsInstrumentos}
+      ${cardsPanorama}
       <div class="notas-subnav" role="tablist">
         <button type="button" class="notas-subtab-btn ${subabaAtual === 'minhas' ? 'active' : ''}" data-aval-subtab="minhas" role="tab">
-          <i class="fa-solid fa-user-graduate"></i> 1. Minhas Notas &amp; Entregas
+          <i class="fa-solid fa-user-graduate"></i> 1. Minhas Entregas &amp; Notas
         </button>
         <button type="button" class="notas-subtab-btn ${subabaAtual === 'matriz' ? 'active' : ''}" data-aval-subtab="matriz" role="tab">
           <i class="fa-solid fa-table-cells"></i> 2. Matriz Oficial de Rubricas
@@ -192,7 +257,7 @@ export function renderizarAbaAvaliacao() {
   // Visão Docente (Padrão PI-II)
   const faixaConexao = estado.conectadoNuvem
     ? `<div class="aval-sync-banner ok mb-3">
-        <span><i class="fa-solid fa-shield-halved text-success me-1"></i> <strong>Planilha privada conectada:</strong> notas, entregas e links sincronizados via Apps Script autenticado (Google OAuth2).</span>
+        <span><i class="fa-solid fa-shield-halved text-success me-1"></i> <strong>Planilha privada conectada:</strong> entregas, repositórios e notas sincronizados via Apps Script autenticado (Google OAuth2).</span>
         <button type="button" class="btn btn-sm btn-outline-success" id="btnAvalSincronizar"><i class="fa-solid fa-rotate me-1"></i> Sincronizar</button>
       </div>`
     : `<div class="aval-sync-banner warn mb-3">
@@ -205,11 +270,9 @@ export function renderizarAbaAvaliacao() {
 
   let corpoHtml = '';
   if (carregando) {
-    corpoHtml = montarSpinner('Carregando painel docente de notas e entregas...');
+    corpoHtml = montarSpinner('Carregando painel docente de entregas e notas...');
   } else if (subabaAtual === 'entregas') {
     corpoHtml = montarSubabaEntregas(estado);
-  } else if (subabaAtual === 'notas') {
-    corpoHtml = montarSubabaNotas(estado);
   } else if (subabaAtual === 'fechamento') {
     corpoHtml = montarSubabaFechamento(estado);
   } else if (subabaAtual === 'config') {
@@ -223,25 +286,22 @@ export function renderizarAbaAvaliacao() {
   root.innerHTML = `
     ${montarCabecalhoAba(true, estado)}
     ${faixaConexao}
-    ${cardsInstrumentos}
+    ${cardsPanorama}
     <div class="notas-subnav" role="tablist">
       <button type="button" class="notas-subtab-btn ${subabaAtual === 'entregas' ? 'active' : ''}" data-aval-subtab="entregas" role="tab">
-        <i class="fa-solid fa-list-check"></i> 1. Entregas por Roteiro
-      </button>
-      <button type="button" class="notas-subtab-btn ${subabaAtual === 'notas' ? 'active' : ''}" data-aval-subtab="notas" role="tab">
-        <i class="fa-solid fa-award"></i> 2. Notas A1–A4
+        <i class="fa-solid fa-list-check"></i> 1. Entregas &amp; Notas
       </button>
       <button type="button" class="notas-subtab-btn ${subabaAtual === 'fechamento' ? 'active' : ''}" data-aval-subtab="fechamento" role="tab">
-        <i class="fa-solid fa-calculator"></i> 3. Fechamento &amp; SIGAA
+        <i class="fa-solid fa-calculator"></i> 2. Fechamento &amp; SIGAA
       </button>
       <button type="button" class="notas-subtab-btn ${subabaAtual === 'config' ? 'active' : ''}" data-aval-subtab="config" role="tab">
-        <i class="fa-solid fa-sliders"></i> 4. Pesos &amp; Roteiros
+        <i class="fa-solid fa-sliders"></i> 3. Roteiros &amp; Pesos
       </button>
       <button type="button" class="notas-subtab-btn ${subabaAtual === 'alunos' ? 'active' : ''}" data-aval-subtab="alunos" role="tab">
-        <i class="fa-solid fa-users"></i> 5. Turma SIGAA
+        <i class="fa-solid fa-users"></i> 4. Turma &amp; Repositórios
       </button>
       <button type="button" class="notas-subtab-btn ${subabaAtual === 'matriz' ? 'active' : ''}" data-aval-subtab="matriz" role="tab">
-        <i class="fa-solid fa-table-cells"></i> 6. Rubricas
+        <i class="fa-solid fa-table-cells"></i> 5. Rubricas
       </button>
     </div>
     <div id="avalSubtabCorpo">
@@ -260,18 +320,21 @@ function montarCabecalhoAba(isDoc, estado) {
       <div>
         <h2 class="panel-title mb-1">
           <i class="fa-solid fa-graduation-cap text-primary"></i>
-          ${isDoc ? 'Painel de Avaliações, Entregas &amp; Fechamento SIGAA' : 'Sistema Avaliativo, Minhas Entregas &amp; Rubricas'}
+          ${isDoc ? 'Painel de Roteiros, Repositórios &amp; Fechamento SIGAA' : 'Sistema Avaliativo, Minhas Entregas &amp; Rubricas'}
         </h2>
         <p class="panel-subtitle mb-0">
           ${isDoc
-            ? `Acompanhamento individual dos ${ativosCount} estudantes ativos no SIGAA, controle de entregas por roteiro, pesos editáveis e fechamento ponderado.`
-            : 'Consulte os instrumentos oficiais da disciplina, as matrizes de rubricas e o seu acompanhamento individual publicado pelo docente.'}
+            ? `Acompanhamento dos ${ativosCount} estudantes ativos no SIGAA por roteiros implementados, entrega SIGAA e repositórios GitHub.`
+            : 'Consulte suas entregas de roteiros, link do repositório GitHub vinculado, rubricas formativas e notas publicadas pelo docente.'}
         </p>
       </div>
       <div class="d-flex align-items-center gap-2 flex-wrap">
         ${isDoc ? `
+          <button type="button" class="btn-action btn-outline-action" id="btnAvalNovoRoteiroHeader">
+            <i class="fa-solid fa-plus text-primary"></i> Novo Roteiro
+          </button>
           <button type="button" class="btn-action btn-outline-action" id="btnAvalImportarLoteHeader">
-            <i class="fa-solid fa-file-import text-primary"></i> Importar Entregas em Lote
+            <i class="fa-solid fa-file-import text-primary"></i> Importar Lote
           </button>
           <button type="button" class="btn-action btn-outline-action" id="btnAvalCopiarSigaaHeader">
             <i class="fa-solid fa-copy text-success"></i> Copiar Tabela SIGAA
@@ -309,7 +372,7 @@ function montarVisaoEstudante() {
         <i class="fa-solid fa-lock fa-2x text-primary mb-3"></i>
         <h3 class="font-outfit fs-5 fw-bold text-heading mb-2">Acesso Individual &amp; Privado</h3>
         <p class="text-muted fs-body-sm mb-3">
-          Por privacidade, notas, observações e links de entrega ficam protegidos na planilha privada da disciplina e só são exibidos individualmente após login com sua conta Google.
+          Por privacidade, notas, observações, repositórios e links de entrega ficam protegidos na planilha privada da disciplina e só são exibidos individualmente após login com sua conta Google.
         </p>
         <button type="button" class="btn-action btn-primary-action" id="btnAvalAlunoEntrar">
           <i class="bi bi-google"></i> Entrar com minha Conta Google
@@ -337,14 +400,25 @@ function montarVisaoEstudante() {
     ? `<div class="aval-sync-banner warn mb-3"><span><i class="fa-solid fa-circle-info me-1"></i> ${escapeHtml(m.aviso)}</span></div>`
     : '';
 
-  const entregasRows = (m.entregas || []).map(ent => {
+  const repoAluno = urlSeguraEntrega(m.aluno && m.aluno.repoGithub);
+  const entregas = m.entregas || [];
+  const somaPesos = entregas.reduce((t, e) => t + (Number(e.peso) || 0), 0);
+
+  const entregasRows = entregas.map(ent => {
     const linkSeguro = urlSeguraEntrega(ent.link);
+    const pct = ent.percentual !== undefined
+      ? ent.percentual
+      : (somaPesos > 0 ? Math.round(((Number(ent.peso) || 0) / somaPesos) * 100) : 0);
     return `
       <tr>
         <td>
-          <strong class="text-heading">${escapeHtml(ent.codigo)}</strong>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <strong class="text-heading">${escapeHtml(ent.codigo)}</strong>
+            ${badgeOrigemHtml(ent.origem)}
+          </div>
           <div class="text-muted fs-small">${escapeHtml(ent.titulo)}</div>
         </td>
+        <td class="text-center text-muted fs-small">peso ${ent.peso} <span class="fs-label">(${pct}%)</span></td>
         <td>${badgeStatusHtml(ent.status)}</td>
         <td>
           ${linkSeguro
@@ -362,35 +436,20 @@ function montarVisaoEstudante() {
     `;
   }).join('');
 
-  const instRows = (m.instrumentos || []).map(it => {
-    const meta = INSTRUMENTOS_AVALIACAO.find(x => x.id === it.id) || { nome: it.id };
-    return `
-      <tr>
-        <td><strong>${escapeHtml(it.id)}</strong> — ${escapeHtml(meta.nome)}</td>
-        <td class="text-center">${it.peso}%</td>
-        <td class="text-center">
-          ${it.publicado
-            ? `<strong class="text-heading">${formatarNota(it.nota)}</strong>`
-            : '<span class="aval-selo">rascunho</span>'}
-        </td>
-        <td class="text-muted fs-small">${it.publicado && it.observacao ? escapeHtml(it.observacao) : '—'}</td>
-      </tr>
-    `;
-  }).join('');
-
   const blocoFinal = m.finalPublicado && m.final
     ? `<tr class="aval-row-total">
-        <td><strong>Média Final</strong></td>
-        <td class="text-center"><strong>100%</strong></td>
+        <td colspan="5">
+          <strong>Média Final Consolidada (Roteiros &amp; Entregas)</strong>
+          ${m.final.avaliados !== undefined ? `<span class="text-muted fs-small ms-2">(${m.final.avaliados}/${m.final.totalRoteiros} roteiros avaliados)</span>` : ''}
+        </td>
         <td class="text-center">
           <strong class="text-heading">${formatarNota(m.final.mediaFinal)}</strong>
-          ${m.final.parcial ? '<span class="aval-selo parcial ms-1">parcial</span>' : ''}
+          ${m.final.parcial ? '<div><span class="aval-selo parcial">parcial</span></div>' : ''}
         </td>
         <td class="fs-small">${m.final.mediaFinal === null ? 'Sem notas lançadas' : (m.final.mediaFinal >= 6 ? 'Aprovação direta (≥ 6,0)' : 'Recuperação paralela (< 6,0)')}</td>
       </tr>`
     : `<tr class="aval-row-total">
-        <td><strong>Média Final</strong></td>
-        <td class="text-center">100%</td>
+        <td colspan="5"><strong>Média Final Consolidada</strong></td>
         <td class="text-center"><span class="aval-selo">não publicada</span></td>
         <td class="text-muted fs-small">Será exibida após o fechamento publicado pelo professor.</td>
       </tr>`;
@@ -399,21 +458,25 @@ function montarVisaoEstudante() {
     ${avisoLocal}
     <div class="aval-card-box mb-4">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pb-3 mb-3 border-bottom">
-        <div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
           <span class="badge-pill badge-pill-blue"><i class="fa-solid fa-user-graduate me-1"></i> ${escapeHtml(m.aluno.nome)}</span>
-          ${m.aluno.matricula ? `<span class="text-muted font-code fs-small ms-2">Matrícula: ${escapeHtml(m.aluno.matricula)}</span>` : ''}
+          ${m.aluno.matricula ? `<span class="text-muted font-code fs-small">Matrícula: ${escapeHtml(m.aluno.matricula)}</span>` : ''}
+          ${repoAluno
+            ? `<a href="${escapeHtml(repoAluno)}" target="_blank" rel="noopener" class="aval-link-pill"><i class="bi bi-github"></i> Meu Repositório Principal</a>`
+            : ''}
         </div>
         <span class="text-muted fs-small"><i class="fa-solid fa-lock me-1"></i> Visualização individual confidencial</span>
       </div>
 
       <h3 class="font-outfit fs-5 fw-bold text-heading mb-2">
-        <i class="fa-solid fa-list-check text-success me-1"></i> Minhas Entregas por Roteiro (R01–R06)
+        <i class="fa-solid fa-list-check text-success me-1"></i> Minhas Entregas &amp; Notas por Roteiro
       </h3>
-      <div class="table-responsive mb-4">
+      <div class="table-responsive">
         <table class="table table-hover align-middle aval-table mb-0">
           <thead>
             <tr>
-              <th>Roteiro</th>
+              <th>Roteiro / Entrega</th>
+              <th class="text-center">Peso</th>
               <th>Status</th>
               <th>Link Informado</th>
               <th>Data</th>
@@ -421,25 +484,8 @@ function montarVisaoEstudante() {
               <th>Observação Docente</th>
             </tr>
           </thead>
-          <tbody>${entregasRows}</tbody>
-        </table>
-      </div>
-
-      <h3 class="font-outfit fs-5 fw-bold text-heading mb-2">
-        <i class="fa-solid fa-award text-primary me-1"></i> Notas Publicadas por Instrumento
-      </h3>
-      <div class="table-responsive">
-        <table class="table table-hover align-middle aval-table mb-0">
-          <thead>
-            <tr>
-              <th>Instrumento</th>
-              <th class="text-center">Peso</th>
-              <th class="text-center">Sua Nota</th>
-              <th>Devolutiva</th>
-            </tr>
-          </thead>
           <tbody>
-            ${instRows}
+            ${entregasRows}
             ${blocoFinal}
           </tbody>
         </table>
@@ -449,16 +495,21 @@ function montarVisaoEstudante() {
 }
 
 // ============================================================================
-// SUBABA 1 (DOCENTE): ENTREGAS POR ROTEIRO (R01–R06)
+// SUBABA 1 (DOCENTE): ENTREGAS & NOTAS POR ROTEIRO (MATRIZ PRINCIPAL)
 // ============================================================================
 
 function montarSubabaEntregas(estado) {
+  const fech = calcularFechamentoTurma(estado);
   const ativos = (estado.alunos || [])
     .filter(a => a.ativo !== false)
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-  const roteiros = (estado.roteiros || []).filter(r => r.ativo);
+  const roteiros = obterRoteirosAtivos(estado);
+  const fechPorAluno = new Map(fech.linhas.map(l => [l.id, l]));
 
-  // KPIs do filtro selecionado (ou consolidado se todos)
+  if (filtroRoteiro !== 'todos' && !roteiros.some(r => r.id === filtroRoteiro)) {
+    filtroRoteiro = 'todos';
+  }
+
   const roteirosAlvo = filtroRoteiro === 'todos'
     ? roteiros
     : roteiros.filter(r => r.id === filtroRoteiro);
@@ -513,14 +564,14 @@ function montarSubabaEntregas(estado) {
       </div>
       <div class="aval-kpi-card">
         <span class="aval-kpi-num text-primary">${qtdComLink}</span>
-        <span class="aval-kpi-lbl">Links GitHub Registrados</span>
+        <span class="aval-kpi-lbl">Links de Entrega</span>
       </div>
     </div>
 
     <div class="aval-toolbar mb-3">
       <div class="d-flex align-items-center gap-2 flex-wrap">
         <select id="avalSelectFiltroRoteiro" class="form-select form-select-sm aval-select-auto" aria-label="Filtrar roteiro">
-          <option value="todos" ${filtroRoteiro === 'todos' ? 'selected' : ''}>Matriz Completa (R01–R06)</option>
+          <option value="todos" ${filtroRoteiro === 'todos' ? 'selected' : ''}>Matriz Completa (${roteiros.length} roteiros)</option>
           ${roteiros.map(r => `<option value="${escapeHtml(r.id)}" ${filtroRoteiro === r.id ? 'selected' : ''}>${escapeHtml(r.codigo)} — ${escapeHtml(r.titulo)}</option>`).join('')}
         </select>
         <select id="avalSelectFiltroStatus" class="form-select form-select-sm aval-select-auto" aria-label="Filtrar status">
@@ -533,6 +584,9 @@ function montarSubabaEntregas(estado) {
         <input type="search" id="avalBuscaEntrega" class="form-control form-control-sm aval-search-inp" value="${escapeHtml(buscaEntrega)}" placeholder="Buscar estudante ou matrícula...">
       </div>
       <div class="d-flex align-items-center gap-2 flex-wrap">
+        <button type="button" class="btn btn-sm btn-outline-success" id="btnAvalNovoRoteiro">
+          <i class="fa-solid fa-plus me-1"></i> Novo Roteiro
+        </button>
         <button type="button" class="btn btn-sm btn-outline-primary" id="btnAvalImportarLote">
           <i class="fa-solid fa-file-import me-1"></i> Importar Lote (SIGAA / JSON)
         </button>
@@ -545,12 +599,18 @@ function montarSubabaEntregas(estado) {
     const rowsDetalhe = alunosFiltrados.map((a, idx) => {
       const ent = estado.entregas[`${rot.id}|${a.id}`] || null;
       const linkSeguro = ent ? urlSeguraEntrega(ent.link) : '';
+      const repoSeguro = urlSeguraEntrega(a.repoGithub);
       return `
         <tr>
           <td class="text-muted font-code">${idx + 1}</td>
           <td>
             <strong class="text-heading">${escapeHtml(a.nome)}</strong>
-            <div class="text-muted font-code fs-label">${escapeHtml(a.matricula)}</div>
+            <div class="d-flex align-items-center gap-2 flex-wrap mt-1">
+              <span class="text-muted font-code fs-label">${escapeHtml(a.matricula)}</span>
+              ${repoSeguro
+                ? `<a href="${escapeHtml(repoSeguro)}" target="_blank" rel="noopener" class="aval-link-pill" style="padding: 1px 6px;"><i class="bi bi-github"></i> Repo</a>`
+                : `<button type="button" class="btn btn-link btn-sm p-0 text-muted fs-label" data-edit-repo-aluno="${escapeHtml(a.id)}">+ repo</button>`}
+            </div>
           </td>
           <td>${badgeStatusHtml(ent ? ent.status : '')}</td>
           <td>
@@ -563,7 +623,7 @@ function montarSubabaEntregas(estado) {
           <td class="text-muted fs-small">${ent && ent.observacao ? escapeHtml(ent.observacao) : '—'}</td>
           <td class="text-end">
             <button type="button" class="btn btn-sm btn-outline-primary" data-edit-entrega="${escapeHtml(rot.id)}|${escapeHtml(a.id)}">
-              <i class="fa-solid fa-pen-to-square"></i> Registrar
+              <i class="fa-solid fa-pen-to-square"></i> Avaliar
             </button>
           </td>
         </tr>
@@ -575,9 +635,12 @@ function montarSubabaEntregas(estado) {
       <div class="aval-card-box">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
           <div>
-            <h3 class="font-outfit fs-5 fw-bold text-heading mb-0">${escapeHtml(rot.codigo)} — ${escapeHtml(rot.titulo)}</h3>
-            <p class="text-muted fs-small mb-0">
-              Peso relativo na A4: <strong>${rot.peso}</strong>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <h3 class="font-outfit fs-5 fw-bold text-heading mb-0">${escapeHtml(rot.codigo)} — ${escapeHtml(rot.titulo)}</h3>
+              ${badgeOrigemHtml(rot.origem)}
+            </div>
+            <p class="text-muted fs-small mb-0 mt-1">
+              Peso no cálculo: <strong>${rot.peso}</strong>
               ${rot.prazo ? ` • Prazo: <strong>${formatarDataBr(rot.prazo)}</strong>` : ''}
               • <span class="aval-selo ${rot.publicado ? 'pub' : ''}">${rot.publicado ? 'publicada' : 'rascunho'}</span>
             </p>
@@ -604,8 +667,10 @@ function montarSubabaEntregas(estado) {
     `;
   }
 
-  // Visão matriz completa: 19 ativos × R01–R06
+  // Visão matriz completa: 19 ativos × Roteiros ativos + Média + Notificar
   const rowsMatriz = alunosFiltrados.map((a, idx) => {
+    const calc = fechPorAluno.get(a.id);
+    const repoSeguro = urlSeguraEntrega(a.repoGithub);
     const cels = roteiros.map(r => {
       const ent = estado.entregas[`${r.id}|${a.id}`] || null;
       const st = ent ? ent.status : '';
@@ -615,6 +680,7 @@ function montarSubabaEntregas(estado) {
       const tip = [
         `${a.nome} — ${r.codigo}`,
         `Status: ${info.rotulo}`,
+        notaTxt ? `Nota: ${notaTxt}` : '',
         ent && ent.link ? `Link: ${ent.link}` : '',
         ent && ent.observacao ? `Obs: ${ent.observacao}` : ''
       ].filter(Boolean).join('\n');
@@ -637,9 +703,23 @@ function montarSubabaEntregas(estado) {
         <td class="text-muted font-code">${idx + 1}</td>
         <td>
           <strong class="text-heading">${escapeHtml(a.nome)}</strong>
-          <div class="text-muted font-code fs-label">${escapeHtml(a.matricula)}</div>
+          <div class="d-flex align-items-center gap-2 flex-wrap mt-1">
+            <span class="text-muted font-code fs-label">${escapeHtml(a.matricula)}</span>
+            ${repoSeguro
+              ? `<a href="${escapeHtml(repoSeguro)}" target="_blank" rel="noopener" class="aval-link-pill" style="padding: 1px 6px;" title="${escapeHtml(repoSeguro)}"><i class="bi bi-github"></i> Repo</a>`
+              : `<button type="button" class="btn btn-link btn-sm p-0 text-muted fs-label" data-edit-repo-aluno="${escapeHtml(a.id)}" title="Cadastrar repositório GitHub principal do estudante">+ repo</button>`}
+          </div>
         </td>
         ${cels}
+        <td class="text-center">
+          <strong class="font-outfit text-heading">${formatarNota(calc ? calc.mediaFinal : null)}</strong>
+          ${calc && calc.parcial ? '<div><span class="aval-selo parcial">parcial</span></div>' : ''}
+        </td>
+        <td class="text-end">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-notificar-aluno="${escapeHtml(a.id)}" title="Enviar e-mail individual de devolutiva via Apps Script">
+            <i class="fa-solid fa-envelope"></i>
+          </button>
+        </td>
       </tr>
     `;
   }).join('');
@@ -648,24 +728,26 @@ function montarSubabaEntregas(estado) {
     ${toolbar}
     <div class="aval-card-box">
       <p class="text-muted fs-small mb-3">
-        Clique em qualquer célula para registrar o link do GitHub, status (<em>entregue</em>, <em>pendente de conferência</em> ou <em>não entregue</em>), data, nota opcional e observação. Filtre um roteiro específico acima para ver todos os links e observações em coluna.
+        Clique em qualquer célula para registrar status, link do GitHub, data, observação e nota (direta ou pela rubrica 4 × 2,5 pts). Clique em <strong>+ repo</strong> para vincular o repositório GitHub principal de cada estudante.
       </p>
       <div class="table-responsive">
         <table class="table table-hover align-middle aval-table mb-0">
           <thead>
             <tr>
               <th>#</th>
-              <th>Estudante (19 ativos)</th>
+              <th>Estudante (${ativos.length} ativos)</th>
               ${roteiros.map(r => `
                 <th class="text-center">
                   <div>${escapeHtml(r.curto)}</div>
-                  <div class="text-muted fw-normal fs-label">peso ${r.peso}${r.prazo ? ' · ' + formatarDataBr(r.prazo).slice(0, 5) : ''}</div>
+                  <div class="text-muted fw-normal fs-label">p.${r.peso}${r.prazo ? ' · ' + formatarDataBr(r.prazo).slice(0, 5) : ''}</div>
                   <span class="aval-selo ${r.publicado ? 'pub' : ''}">${r.publicado ? 'publicada' : 'rascunho'}</span>
                 </th>
               `).join('')}
+              <th class="text-center">Média</th>
+              <th class="text-end">E-mail</th>
             </tr>
           </thead>
-          <tbody>${rowsMatriz || '<tr><td colspan="8" class="text-center text-muted p-4">Nenhum estudante encontrado.</td></tr>'}</tbody>
+          <tbody>${rowsMatriz || `<tr><td colspan="${roteiros.length + 4}" class="text-center text-muted p-4">Nenhum estudante encontrado.</td></tr>`}</tbody>
         </table>
       </div>
     </div>
@@ -673,111 +755,24 @@ function montarSubabaEntregas(estado) {
 }
 
 // ============================================================================
-// SUBABA 2 (DOCENTE): LANÇAMENTO DE NOTAS POR INSTRUMENTO (A1–A4)
-// ============================================================================
-
-function montarSubabaNotas(estado) {
-  const fech = calcularFechamentoTurma(estado);
-  const p = estado.pesos || PESOS_INSTRUMENTOS_PADRAO;
-  const termo = buscaNotas.trim().toLowerCase();
-  const linhas = fech.linhas.filter(l => !termo || l.nome.toLowerCase().includes(termo) || l.matricula.includes(termo));
-
-  const celNota = (l, inst) => {
-    const val = l[inst];
-    const reg = estado.notas[`${inst}|${l.id}`] || null;
-    let sub = '';
-    if (inst === 'A4') {
-      sub = l.a4Info.origem === 'manual'
-        ? 'manual'
-        : `${l.a4Info.avaliados}/${l.a4Info.total} rot.`;
-    } else if (reg && reg.observacao) {
-      sub = 'com parecer';
-    }
-    return `
-      <td class="text-center">
-        <button type="button" class="aval-celula ${val === null ? 'aval-st-aberto' : (val >= 6 ? 'aval-st-entregue' : 'aval-st-nao')}"
-          data-edit-nota="${inst}|${escapeHtml(l.id)}"
-          title="${escapeHtml(reg && reg.observacao ? reg.observacao : `Lançar nota ${inst} de ${l.nome}`)}">
-          <span class="aval-celula-top"><strong>${val === null ? 'lançar' : formatarNota(val)}</strong></span>
-          ${sub ? `<span class="aval-celula-sub">${escapeHtml(sub)}</span>` : ''}
-        </button>
-      </td>
-    `;
-  };
-
-  return `
-    <div class="aval-toolbar mb-3">
-      <div>
-        <h3 class="font-outfit fs-5 fw-bold text-heading mb-0">Lançamento Individual por Instrumento (A1–A4)</h3>
-        <p class="text-muted fs-small mb-0">Nenhuma nota é inventada: células sem lançamento ficam em aberto até você avaliar. A4 calcula automaticamente a média ponderada dos roteiros (ou aceita ajuste direto).</p>
-      </div>
-      <input type="search" id="avalBuscaNotas" class="form-control form-control-sm aval-search-inp" value="${escapeHtml(buscaNotas)}" placeholder="Buscar estudante...">
-    </div>
-
-    <div class="aval-card-box">
-      <div class="table-responsive">
-        <table class="table table-hover align-middle aval-table mb-0">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Estudante</th>
-              <th class="text-center">A1 (${p.A1}%)<div class="fw-normal text-muted fs-label">Teórica</div></th>
-              <th class="text-center">A2 (${p.A2}%)<div class="fw-normal text-muted fs-label">Curso SNCT</div></th>
-              <th class="text-center">A3 (${p.A3}%)<div class="fw-normal text-muted fs-label">Vitrine Flask</div></th>
-              <th class="text-center">A4 (${p.A4}%)<div class="fw-normal text-muted fs-label">Roteiros</div></th>
-              <th class="text-center">Média Final</th>
-              <th class="text-end">Notificar</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${linhas.map((l, idx) => `
-              <tr>
-                <td class="text-muted font-code">${idx + 1}</td>
-                <td>
-                  <strong class="text-heading">${escapeHtml(l.nome)}</strong>
-                  <div class="text-muted font-code fs-label">${escapeHtml(l.matricula)}</div>
-                </td>
-                ${celNota(l, 'A1')}
-                ${celNota(l, 'A2')}
-                ${celNota(l, 'A3')}
-                ${celNota(l, 'A4')}
-                <td class="text-center">
-                  <strong class="font-outfit text-heading">${formatarNota(l.mediaFinal)}</strong>
-                  ${l.parcial ? '<div><span class="aval-selo parcial">parcial</span></div>' : ''}
-                </td>
-                <td class="text-end">
-                  <button type="button" class="btn btn-sm btn-outline-secondary" data-notificar-aluno="${escapeHtml(l.id)}" title="Enviar e-mail individual de devolutiva via Apps Script">
-                    <i class="fa-solid fa-envelope"></i>
-                  </button>
-                </td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  `;
-}
-
-// ============================================================================
-// SUBABA 3 (DOCENTE): FECHAMENTO, PUBLICAÇÃO & EXPORTAÇÃO SIGAA
+// SUBABA 2 (DOCENTE): FECHAMENTO, PUBLICAÇÃO & EXPORTAÇÃO SIGAA
 // ============================================================================
 
 function montarSubabaFechamento(estado) {
   const fech = calcularFechamentoTurma(estado);
-  const p = estado.pesos || PESOS_INSTRUMENTOS_PADRAO;
+  const rots = fech.roteirosCalc;
   const pub = estado.publicacao || {};
+  const somaPesos = rots.reduce((t, r) => t + (Number(r.peso) || 0), 0);
 
-  const formulaTxt = INSTRUMENTOS_AVALIACAO
-    .filter(i => Number(p[i.id]) > 0)
-    .map(i => `${i.codigo} × ${p[i.id]}%`)
-    .join(' + ');
+  const formulaTxt = rots.length
+    ? rots.map(r => `${r.curto} (p.${r.peso})`).join(' + ')
+    : 'Nenhum roteiro ativo com peso > 0';
 
   const linhasFech = fech.linhas.map((l, idx) => {
     let sitBadge = '<span class="aval-selo">Sem nota</span>';
     if (l.mediaFinal !== null) {
       if (l.parcial) {
-        sitBadge = `<span class="aval-selo parcial" title="Falta: ${escapeHtml(l.faltando.join(', '))}">Parcial</span>`;
+        sitBadge = `<span class="aval-selo parcial" title="Falta lançar: ${escapeHtml(l.faltando.join(', '))}">Parcial (${l.avaliados}/${l.totalRoteiros})</span>`;
       } else if (l.mediaFinal >= 6.0) {
         sitBadge = '<span class="aval-status-pill aval-st-entregue">Aprovado</span>';
       } else {
@@ -789,40 +784,25 @@ function montarSubabaFechamento(estado) {
         <td class="text-muted font-code">${idx + 1}</td>
         <td class="font-code fs-small text-muted">${escapeHtml(l.matricula)}</td>
         <td><strong class="text-heading">${escapeHtml(l.nome)}</strong></td>
-        <td class="text-center">${formatarNota(l.A1)}</td>
-        <td class="text-center">${formatarNota(l.A2)}</td>
-        <td class="text-center">${formatarNota(l.A3)}</td>
-        <td class="text-center">
-          ${formatarNota(l.A4)}
-          <div class="text-muted fs-label">${l.a4Info.origem === 'manual' ? 'manual' : `${l.a4Info.avaliados}/${l.a4Info.total}`}</div>
-        </td>
+        ${rots.map(r => {
+          const info = l.porRoteiro[r.id];
+          return `<td class="text-center">${formatarNota(info ? info.nota : null)}</td>`;
+        }).join('')}
         <td class="text-center"><strong class="font-outfit text-heading">${formatarNota(l.mediaFinal)}</strong></td>
         <td class="text-center">${sitBadge}</td>
       </tr>
     `;
   }).join('');
 
-  const linhasPubInst = INSTRUMENTOS_AVALIACAO.map(i => {
-    const isPub = Boolean(pub[i.id]);
-    return `
-      <tr>
-        <td><strong>${i.codigo}</strong> — ${escapeHtml(i.nome)} (${p[i.id]}%)</td>
-        <td><span class="aval-selo ${isPub ? 'pub' : ''}">${isPub ? 'publicada' : 'rascunho'}</span></td>
-        <td class="text-end">
-          <button type="button" class="btn btn-sm ${isPub ? 'btn-outline-secondary' : 'btn-outline-success'}"
-            data-pub-tipo="instrumento" data-pub-alvo="${i.id}" data-pub-novo="${isPub ? '0' : '1'}">
-            ${isPub ? 'Recolher' : 'Publicar'}
-          </button>
-        </td>
-      </tr>
-    `;
-  }).join('');
-
-  const linhasPubRot = (estado.roteiros || []).filter(r => r.ativo).map(r => {
+  const linhasPubRot = obterRoteirosAtivos(estado).map(r => {
     const isPub = Boolean(r.publicado);
+    const pct = somaPesos > 0 ? Math.round(((Number(r.peso) || 0) / somaPesos) * 100) : 0;
     return `
       <tr>
-        <td>${escapeHtml(r.codigo)} — ${escapeHtml(r.titulo)}</td>
+        <td>
+          <strong>${escapeHtml(r.codigo)}</strong> — ${escapeHtml(r.titulo)}
+          <span class="text-muted fs-label ms-1">(peso ${r.peso} · ${pct}%)</span>
+        </td>
         <td><span class="aval-selo ${isPub ? 'pub' : ''}">${isPub ? 'publicada' : 'rascunho'}</span></td>
         <td class="text-end">
           <button type="button" class="btn btn-sm ${isPub ? 'btn-outline-secondary' : 'btn-outline-success'}"
@@ -847,8 +827,8 @@ function montarSubabaFechamento(estado) {
   return `
     <div class="pi-formula-box mb-3">
       <div>
-        <strong><i class="fa-solid fa-calculator text-success me-1"></i> Fórmula Ativa:</strong>
-        <span>MF = ${escapeHtml(formulaTxt)}. Instrumentos ainda sem nota ficam fora do denominador e a média aparece como <em>Parcial</em>.</span>
+        <strong><i class="fa-solid fa-calculator text-success me-1"></i> Fórmula Ativa (100% Roteiros &amp; Entregas):</strong>
+        <span>MF = média ponderada de ${escapeHtml(formulaTxt)}. Roteiros sem nota ficam fora do denominador e a média aparece como <em>Parcial</em>.</span>
       </div>
       <span class="badge-pill badge-pill-green">Aprovação Direta: MF &ge; 6,0</span>
     </div>
@@ -879,8 +859,8 @@ function montarSubabaFechamento(estado) {
     <div class="aval-card-box mb-4">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <div>
-          <h3 class="font-outfit fs-5 fw-bold text-heading mb-0">Planilha Consolidada para o SIGAA (19 ativos)</h3>
-          <p class="text-muted fs-small mb-0">Notas com 1 casa decimal. Estudantes inativos ficam automaticamente de fora.</p>
+          <h3 class="font-outfit fs-5 fw-bold text-heading mb-0">Planilha Consolidada para o SIGAA (${fech.totalAtivos} ativos)</h3>
+          <p class="text-muted fs-small mb-0">Notas com 1 casa decimal por roteiro ativo. Estudantes inativos ficam automaticamente fora.</p>
         </div>
         <div class="d-flex gap-2 flex-wrap">
           <button type="button" class="btn-action btn-outline-action" id="btnAvalCopiarSigaa">
@@ -899,10 +879,7 @@ function montarSubabaFechamento(estado) {
               <th>#</th>
               <th>Matrícula</th>
               <th>Estudante</th>
-              <th class="text-center">A1 (${p.A1}%)</th>
-              <th class="text-center">A2 (${p.A2}%)</th>
-              <th class="text-center">A3 (${p.A3}%)</th>
-              <th class="text-center">A4 (${p.A4}%)</th>
+              ${rots.map(r => `<th class="text-center">${escapeHtml(r.curto)}<div class="fw-normal text-muted fs-label">p.${r.peso}</div></th>`).join('')}
               <th class="text-center">Média Final</th>
               <th class="text-center">Situação</th>
             </tr>
@@ -918,19 +895,18 @@ function montarSubabaFechamento(estado) {
         <i class="fa-solid fa-eye text-primary me-1"></i> Controle de Publicação para os Estudantes (Padrão PI-II)
       </h3>
       <p class="text-muted fs-small mb-3">
-        Enquanto estiver em <strong>rascunho</strong>, somente docentes veem. Após publicar, cada estudante autenticado vê exclusivamente as próprias notas e pareceres.
+        Enquanto estiver em <strong>rascunho</strong>, somente docentes veem as notas e observações. Após publicar (em 2 cliques), cada estudante autenticado vê exclusivamente seus próprios dados.
       </p>
       <div class="table-responsive">
         <table class="table table-sm align-middle aval-table mb-0">
           <thead>
             <tr>
-              <th>Avaliação / Roteiro</th>
+              <th>Roteiro / Consolidação</th>
               <th>Visibilidade</th>
               <th class="text-end">Ação</th>
             </tr>
           </thead>
           <tbody>
-            ${linhasPubInst}
             ${linhasPubRot}
             <tr class="aval-row-total">
               <td><strong>Nota Final Consolidada (MF)</strong></td>
@@ -964,11 +940,10 @@ function montarSubabaFechamento(estado) {
 }
 
 // ============================================================================
-// SUBABA 4 (DOCENTE): PESOS EDITÁVEIS (A1–A4 E ROTEIROS DENTRO DA A4)
+// SUBABA 3 (DOCENTE): ROTEIROS & PESOS EDITÁVEIS (+ NOVO ROTEIRO)
 // ============================================================================
 
 function montarSubabaConfig(estado) {
-  const p = estado.pesos || PESOS_INSTRUMENTOS_PADRAO;
   const roteiros = estado.roteiros || [];
   const somaRoteiros = roteiros.filter(r => r.ativo).reduce((t, r) => t + (Number(r.peso) || 0), 0);
 
@@ -977,45 +952,34 @@ function montarSubabaConfig(estado) {
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <div>
           <h3 class="font-outfit fs-5 fw-bold text-heading mb-1">
-            <i class="fa-solid fa-sliders text-primary me-1"></i> Pesos dos Instrumentos (A1–A4)
+            <i class="fa-solid fa-sliders text-primary me-1"></i> Roteiros Avaliados &amp; Pesos Editáveis
           </h3>
-          <p class="text-muted fs-small mb-0">Os quatro pesos precisam somar exatamente 100%. Padrão do Plano de Ensino: 20% / 20% / 35% / 25%.</p>
+          <p class="text-muted fs-small mb-0">
+            A média final é 100% ponderada pelos roteiros ativos abaixo (pesos iguais = 1 por padrão). Adicione novos roteiros conforme forem liberados no repositório da turma ou desmarque <em>Ativo</em> para retirar um item do cálculo sem apagar o histórico.
+          </p>
         </div>
-        <button type="button" class="btn btn-sm btn-outline-secondary" id="btnAvalRestaurarPesos">
-          <i class="fa-solid fa-rotate-left me-1"></i> Restaurar Padrão (20/20/35/25)
-        </button>
+        <div class="d-flex gap-2 flex-wrap">
+          <button type="button" class="btn btn-sm btn-success" id="btnAvalNovoRoteiroConfig">
+            <i class="fa-solid fa-plus me-1"></i> Novo Roteiro
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="btnAvalIgualarPesos">
+            <i class="fa-solid fa-equals me-1"></i> Igualar Pesos (= 1)
+          </button>
+        </div>
       </div>
-
-      <div class="row g-3 mb-3">
-        ${INSTRUMENTOS_AVALIACAO.map(i => `
-          <div class="col-6 col-md-3">
-            <label for="avalPeso${i.id}" class="form-label fw-bold fs-small">${i.codigo} — ${escapeHtml(i.curto)} (%)</label>
-            <input type="number" step="1" min="0" max="100" class="form-control" id="avalPeso${i.id}" name="peso_${i.id}" value="${p[i.id]}" required>
-          </div>
-        `).join('')}
-      </div>
-
-      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4 pb-3 border-bottom">
-        <span id="avalSomaPesosStatus" class="fw-bold fs-small"></span>
-      </div>
-
-      <h3 class="font-outfit fs-5 fw-bold text-heading mb-1">
-        <i class="fa-solid fa-layer-group text-success me-1"></i> Pesos dos Roteiros dentro da A4
-      </h3>
-      <p class="text-muted fs-small mb-3">
-        O peso de cada roteiro é relativo (ex.: peso 2 vale o dobro de peso 1 dentro dos <strong>${p.A4}%</strong> da A4). Desmarque <em>Ativo</em> para retirar um roteiro do cálculo sem perder o histórico de entregas.
-      </p>
 
       <div class="table-responsive mb-3">
         <table class="table table-sm align-middle aval-table mb-0">
           <thead>
             <tr>
-              <th>Roteiro</th>
+              <th>Código</th>
               <th>Título</th>
+              <th>Origem</th>
               <th>Prazo</th>
-              <th class="text-center">Peso na A4</th>
-              <th class="text-center">Fatia da A4</th>
+              <th class="text-center">Peso</th>
+              <th class="text-center">Fatia da MF</th>
               <th class="text-center">Ativo</th>
+              <th class="text-end">Ação</th>
             </tr>
           </thead>
           <tbody>
@@ -1023,15 +987,33 @@ function montarSubabaConfig(estado) {
               const fatia = r.ativo && somaRoteiros > 0 ? Math.round((Number(r.peso) / somaRoteiros) * 100) : 0;
               return `
                 <tr data-rot-config="${escapeHtml(r.id)}">
-                  <td><strong>${escapeHtml(r.codigo)}</strong></td>
-                  <td><input type="text" class="form-control form-control-sm" name="titulo_${escapeHtml(r.id)}" value="${escapeHtml(r.titulo)}"></td>
-                  <td><input type="date" class="form-control form-control-sm" name="prazo_${escapeHtml(r.id)}" value="${escapeHtml(r.prazo || '')}"></td>
-                  <td class="text-center" style="max-width: 100px;">
-                    <input type="number" step="0.5" min="0" max="100" class="form-control form-control-sm text-center" name="peso_rot_${escapeHtml(r.id)}" value="${r.peso}">
+                  <td style="min-width: 145px;">
+                    <input type="text" class="form-control form-control-sm fw-semibold" name="codigo_${escapeHtml(r.id)}" value="${escapeHtml(r.codigo)}" aria-label="Código ${escapeHtml(r.id)}">
+                    <div class="text-muted font-code fs-label mt-1">ID: ${escapeHtml(r.id)}</div>
                   </td>
-                  <td class="text-center text-muted fs-small" data-fatia-rot="${escapeHtml(r.id)}">${r.ativo ? `${fatia}%` : '—'}</td>
+                  <td style="min-width: 210px;">
+                    <input type="text" class="form-control form-control-sm" name="titulo_${escapeHtml(r.id)}" value="${escapeHtml(r.titulo)}" aria-label="Título ${escapeHtml(r.id)}">
+                  </td>
+                  <td style="min-width: 150px;">
+                    <select class="form-select form-select-sm" name="origem_${escapeHtml(r.id)}" aria-label="Origem ${escapeHtml(r.id)}">
+                      <option value="repositorio" ${r.origem !== 'sigaa' ? 'selected' : ''}>Repositório GitHub</option>
+                      <option value="sigaa" ${r.origem === 'sigaa' ? 'selected' : ''}>Entrega no SIGAA</option>
+                    </select>
+                  </td>
+                  <td>
+                    <input type="date" class="form-control form-control-sm" name="prazo_${escapeHtml(r.id)}" value="${escapeHtml(r.prazo || '')}" aria-label="Prazo ${escapeHtml(r.id)}">
+                  </td>
+                  <td class="text-center" style="width: 90px;">
+                    <input type="number" step="0.5" min="0" max="100" class="form-control form-control-sm text-center" name="peso_rot_${escapeHtml(r.id)}" value="${r.peso}" aria-label="Peso ${escapeHtml(r.id)}">
+                  </td>
+                  <td class="text-center fw-bold text-primary fs-small" data-fatia-rot="${escapeHtml(r.id)}">${r.ativo ? `${fatia}%` : '—'}</td>
                   <td class="text-center">
                     <input type="checkbox" class="form-check-input" name="ativo_rot_${escapeHtml(r.id)}" ${r.ativo ? 'checked' : ''} aria-label="${escapeHtml(r.codigo)} ativo">
+                  </td>
+                  <td class="text-end">
+                    <button type="button" class="btn btn-sm btn-outline-danger" data-remover-roteiro="${escapeHtml(r.id)}" title="Remover roteiro sem entregas lançadas">
+                      <i class="fa-solid fa-trash-can"></i>
+                    </button>
                   </td>
                 </tr>
               `;
@@ -1040,9 +1022,10 @@ function montarSubabaConfig(estado) {
         </table>
       </div>
 
-      <div class="d-flex justify-content-end">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-2 border-top">
+        <span id="avalSomaPesosStatus" class="fw-bold fs-small text-muted"></span>
         <button type="submit" class="btn-action btn-primary-action" id="btnAvalSalvarPesos">
-          <i class="fa-solid fa-floppy-disk"></i> Salvar Pesos &amp; Roteiros
+          <i class="fa-solid fa-floppy-disk"></i> Salvar Roteiros &amp; Pesos
         </button>
       </div>
     </form>
@@ -1050,7 +1033,7 @@ function montarSubabaConfig(estado) {
 }
 
 // ============================================================================
-// SUBABA 5 (DOCENTE): TURMA SIGAA (19 ATIVOS + 5 INATIVOS)
+// SUBABA 4 (DOCENTE): TURMA SIGAA & REPOSITÓRIOS GITHUB (19 ATIVOS + 5 INATIVOS)
 // ============================================================================
 
 function montarSubabaAlunos(estado) {
@@ -1060,6 +1043,7 @@ function montarSubabaAlunos(estado) {
   });
   const ativos = todos.filter(a => a.ativo !== false);
   const inativos = todos.filter(a => a.ativo === false);
+  const comRepo = ativos.filter(a => Boolean(urlSeguraEntrega(a.repoGithub))).length;
 
   return `
     <div class="aval-card-box">
@@ -1069,9 +1053,12 @@ function montarSubabaAlunos(estado) {
             <i class="fa-solid fa-users text-primary me-1"></i> Turma Oficial SIGAA (${ativos.length} ativos · ${inativos.length} inativos)
           </h3>
           <p class="text-muted fs-small mb-0">
-            Estudantes inativos permanecem preservados sem exclusão, mas não entram nos cálculos de notas nem na exportação para o SIGAA.
+            Cadastre o repositório GitHub principal de cada estudante (armazenado apenas na planilha privada). Repositórios vinculados: <strong>${comRepo}/${ativos.length}</strong>.
           </p>
         </div>
+        <button type="button" class="btn btn-sm btn-outline-primary" id="btnAvalImportarReposLote">
+          <i class="bi bi-github me-1"></i> Importar Repositórios em Lote
+        </button>
       </div>
 
       <div class="table-responsive">
@@ -1080,33 +1067,46 @@ function montarSubabaAlunos(estado) {
             <tr>
               <th>Estudante</th>
               <th>Matrícula</th>
-              <th>E-mail de Login / Notificação</th>
+              <th>Repositório GitHub Principal</th>
               <th class="text-center">Situação SIGAA</th>
               <th class="text-end">Ativo no Cálculo</th>
             </tr>
           </thead>
           <tbody>
-            ${todos.map(a => `
-              <tr class="${a.ativo === false ? 'aval-row-inativo' : ''}">
-                <td>
-                  <strong class="text-heading">${escapeHtml(a.nome)}</strong>
-                </td>
-                <td class="font-code fs-small text-muted">${escapeHtml(a.matricula || '—')}</td>
-                <td class="font-code fs-small text-muted">${escapeHtml(a.email || '—')}</td>
-                <td class="text-center">
-                  ${a.ativo !== false
-                    ? '<span class="aval-status-pill aval-st-entregue">Ativo (SIGAA)</span>'
-                    : '<span class="aval-selo">Inativo (fora do SIGAA)</span>'}
-                </td>
-                <td class="text-end">
-                  <div class="form-check form-switch d-inline-flex align-items-center justify-content-end m-0">
-                    <input class="form-check-input" type="checkbox" role="switch"
-                      data-toggle-aluno-ativo="${escapeHtml(a.id)}" ${a.ativo !== false ? 'checked' : ''}
-                      aria-label="Alternar ativo para ${escapeHtml(a.nome)}">
-                  </div>
-                </td>
-              </tr>
-            `).join('')}
+            ${todos.map(a => {
+              const repoSeguro = urlSeguraEntrega(a.repoGithub);
+              return `
+                <tr class="${a.ativo === false ? 'aval-row-inativo' : ''}">
+                  <td>
+                    <strong class="text-heading">${escapeHtml(a.nome)}</strong>
+                    <div class="font-code fs-label text-muted">${escapeHtml(a.email || '—')}</div>
+                  </td>
+                  <td class="font-code fs-small text-muted">${escapeHtml(a.matricula || '—')}</td>
+                  <td>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                      ${repoSeguro
+                        ? `<a href="${escapeHtml(repoSeguro)}" target="_blank" rel="noopener" class="aval-link-pill"><i class="bi bi-github"></i> ${escapeHtml(rotuloCurtoUrl(repoSeguro))}</a>`
+                        : '<span class="text-muted fs-small">Não cadastrado</span>'}
+                      <button type="button" class="btn btn-sm btn-outline-secondary" data-edit-repo-aluno="${escapeHtml(a.id)}" title="Editar repositório GitHub principal">
+                        <i class="fa-solid fa-pen"></i>
+                      </button>
+                    </div>
+                  </td>
+                  <td class="text-center">
+                    ${a.ativo !== false
+                      ? '<span class="aval-status-pill aval-st-entregue">Ativo (SIGAA)</span>'
+                      : '<span class="aval-selo">Inativo (fora do SIGAA)</span>'}
+                  </td>
+                  <td class="text-end">
+                    <div class="form-check form-switch d-inline-flex align-items-center justify-content-end m-0">
+                      <input class="form-check-input" type="checkbox" role="switch"
+                        data-toggle-aluno-ativo="${escapeHtml(a.id)}" ${a.ativo !== false ? 'checked' : ''}
+                        aria-label="Alternar ativo para ${escapeHtml(a.nome)}">
+                    </div>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
           </tbody>
         </table>
       </div>
@@ -1115,25 +1115,35 @@ function montarSubabaAlunos(estado) {
 }
 
 // ============================================================================
-// SUBABA 6 (TODOS): MATRIZ OFICIAL DE RUBRICAS CONTEXTUAIS
+// SUBABA 5 (TODOS): MATRIZ OFICIAL DE RUBRICAS CONTEXTUAIS
 // ============================================================================
 
 function montarSubabaMatriz() {
   const modelo = MATRIZES_RUBRICA[matrizSelecionada] || MATRIZES_RUBRICA.A4_ROTEIROS;
-  const botoes = Object.values(MATRIZES_RUBRICA).map(m => `
-    <button type="button" class="btn btn-sm ${m.id === modelo.id ? 'btn-primary' : 'btn-outline-secondary'}" data-select-matriz="${m.id}">
-      <i class="bi ${m.icone} me-1"></i> ${escapeHtml(m.id.replace('_', ' · '))}
-    </button>
-  `).join('');
+  const rotulosCurto = {
+    A4_ROTEIROS: 'Roteiros Práticos',
+    A3_PROJETO: 'Vitrine Full-Stack',
+    A2_SNCT: 'Extensão SNCT'
+  };
+  const botoes = ['A4_ROTEIROS', 'A3_PROJETO', 'A2_SNCT']
+    .filter(k => MATRIZES_RUBRICA[k])
+    .map(k => {
+      const m = MATRIZES_RUBRICA[k];
+      return `
+        <button type="button" class="btn btn-sm ${m.id === modelo.id ? 'btn-primary' : 'btn-outline-secondary'}" data-select-matriz="${m.id}">
+          <i class="bi ${m.icone} me-1"></i> ${escapeHtml(rotulosCurto[m.id] || m.id)}
+        </button>
+      `;
+    }).join('');
 
   return `
     <div class="aval-card-box">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <div>
           <h3 class="font-outfit fs-5 fw-bold text-heading mb-1">
-            <i class="bi ${modelo.icone} text-primary me-1"></i> ${escapeHtml(modelo.rotulo)}
+            <i class="bi ${modelo.icone} text-primary me-1"></i> ${escapeHtml(modelo.rotulo.replace(/\s*\(Instrumento[^)]*\)/i, ''))}
           </h3>
-          <p class="text-muted fs-small mb-0">Critérios estruturados em 4 dimensões (0,5 a 2,5 pontos cada = 10,0 pontos).</p>
+          <p class="text-muted fs-small mb-0">Critérios formativos estruturados em 4 dimensões (0,5 a 2,5 pontos cada = 10,0 pontos) — utilizáveis diretamente no lançamento de cada roteiro.</p>
         </div>
         <div class="d-flex gap-2 flex-wrap">${botoes}</div>
       </div>
@@ -1169,7 +1179,7 @@ function montarSubabaMatriz() {
 }
 
 // ============================================================================
-// MODAIS INTERATIVOS (ENTREGA, NOTA COM RUBRICA, IMPORTAÇÃO EM LOTE)
+// MODAIS INTERATIVOS (ENTREGA+RUBRICA, NOVO ROTEIRO, REPO, LOTES, NOTIFICAÇÃO)
 // ============================================================================
 
 function garantirModalContainer() {
@@ -1226,12 +1236,47 @@ function abrirModalEntrega(roteiroId, alunoId) {
     observacao: '',
     nota: null
   };
+  const repoAluno = urlSeguraEntrega(aluno.repoGithub);
+  const rubrica = MATRIZES_RUBRICA.A4_ROTEIROS;
+
+  const rubricaHtml = rubrica ? `
+    <details class="mb-3 p-3 rounded border" style="background: var(--bg-card-hover);">
+      <summary class="fs-small fw-bold text-heading" style="cursor: pointer;">
+        <i class="bi ${rubrica.icone} text-primary me-1"></i> Preenchimento opcional por Rubrica (4 × 2,5 pts)
+      </summary>
+      <div class="mt-2">
+        ${rubrica.dimensoes.map((dim, idx) => `
+          <div class="mb-2">
+            <div class="fs-label fw-bold text-heading mb-1">${escapeHtml(dim.titulo)}</div>
+            <div class="d-flex gap-1 flex-wrap">
+              ${dim.niveis.map(n => `
+                <button type="button" class="btn btn-sm btn-outline-secondary aval-dim-btn"
+                  data-dim-idx="${idx}" data-dim-val="${n.valor}">
+                  ${escapeHtml(n.rotulo)}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </details>
+  ` : '';
 
   const corpo = abrirModalAvaliacao(
     `${rot.codigo} — ${aluno.nome}`,
-    `${rot.titulo}${rot.prazo ? ` • Prazo: ${formatarDataBr(rot.prazo)}` : ''}`,
+    `${rot.titulo} • Peso ${rot.peso}${rot.prazo ? ` • Prazo: ${formatarDataBr(rot.prazo)}` : ''}`,
     `
       <form id="formAvalEntrega">
+        ${repoAluno ? `
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 p-2 px-3 rounded border mb-3" style="background: var(--bg-card-hover);">
+            <span class="fs-small">
+              <i class="bi bi-github me-1"></i> Repositório principal:
+              <a href="${escapeHtml(repoAluno)}" target="_blank" rel="noopener" class="fw-semibold">${escapeHtml(rotuloCurtoUrl(repoAluno))}</a>
+            </span>
+            <button type="button" class="btn btn-sm btn-outline-primary" id="btnAvalUsarRepoPrincipal">Usar no campo link</button>
+          </div>
+        ` : ''}
+
         <div class="row g-3 mb-3">
           <div class="col-md-6">
             <label for="avalEntStatus" class="form-label fw-bold fs-small">Status da Entrega</label>
@@ -1249,8 +1294,10 @@ function abrirModalEntrega(roteiroId, alunoId) {
           </div>
         </div>
 
+        ${rubricaHtml}
+
         <div class="mb-3">
-          <label for="avalEntLink" class="form-label fw-bold fs-small">Link do GitHub / GitHub Pages informado</label>
+          <label for="avalEntLink" class="form-label fw-bold fs-small">Link do GitHub / GitHub Pages desta entrega</label>
           <div class="input-group">
             <input type="url" id="avalEntLink" name="link" class="form-control font-code" value="${escapeHtml(ent.link || '')}" placeholder="https://github.com/usuario/repositorio ou https://usuario.github.io/...">
             ${urlSeguraEntrega(ent.link) ? `<a href="${escapeHtml(urlSeguraEntrega(ent.link))}" target="_blank" rel="noopener" class="btn btn-outline-secondary">Abrir</a>` : ''}
@@ -1258,18 +1305,43 @@ function abrirModalEntrega(roteiroId, alunoId) {
         </div>
 
         <div class="mb-3">
-          <label for="avalEntObs" class="form-label fw-bold fs-small">Observação / Devolutiva</label>
-          <textarea id="avalEntObs" name="observacao" class="form-control" rows="3" maxlength="600" placeholder="Ex.: Entregou arquivo no SIGAA sem link; conferir código ou publicar no GitHub Pages...">${escapeHtml(ent.observacao || '')}</textarea>
+          <label for="avalEntObs" class="form-label fw-bold fs-small">Observação / Devolutiva (visível ao estudante após publicar)</label>
+          <textarea id="avalEntObs" name="observacao" class="form-control" rows="3" maxlength="600" placeholder="Ex.: Código validado no repositório; ajustar responsividade...">${escapeHtml(ent.observacao || '')}</textarea>
         </div>
 
         <div id="avalModalErro" class="alert alert-danger py-2 fs-small d-none"></div>
         <div class="d-flex justify-content-end gap-2 pt-2 border-top">
           <button type="button" class="btn btn-outline-secondary" id="btnAvalModalCancelar">Cancelar</button>
-          <button type="submit" class="btn btn-success" id="btnAvalModalSalvar"><i class="fa-solid fa-floppy-disk me-1"></i> Salvar Entrega</button>
+          <button type="submit" class="btn btn-success" id="btnAvalModalSalvar"><i class="fa-solid fa-floppy-disk me-1"></i> Salvar Entrega &amp; Nota</button>
         </div>
       </form>
     `
   );
+
+  const btnUsarRepo = corpo.querySelector('#btnAvalUsarRepoPrincipal');
+  if (btnUsarRepo && repoAluno) {
+    btnUsarRepo.onclick = () => {
+      const inp = corpo.querySelector('#avalEntLink');
+      if (inp) inp.value = repoAluno;
+    };
+  }
+
+  const dimsSelecionadas = {};
+  corpo.querySelectorAll('.aval-dim-btn').forEach(b => {
+    b.onclick = () => {
+      const idx = Number(b.dataset.dimIdx);
+      const val = Number(b.dataset.dimVal);
+      dimsSelecionadas[`dim${idx}`] = val;
+      corpo.querySelectorAll(`.aval-dim-btn[data-dim-idx="${idx}"]`).forEach(o => {
+        o.className = `btn btn-sm ${o === b ? 'btn-primary' : 'btn-outline-secondary'} aval-dim-btn`;
+      });
+      const vals = Object.values(dimsSelecionadas).map(Number).filter(n => !Number.isNaN(n));
+      if (vals.length > 0) {
+        const soma = vals.reduce((t, x) => t + x, 0);
+        corpo.querySelector('#avalEntNota').value = formatarNota(Math.min(10, soma));
+      }
+    };
+  });
 
   corpo.querySelector('#btnAvalModalCancelar').onclick = fecharModalAvaliacao;
   corpo.querySelector('#formAvalEntrega').onsubmit = async (e) => {
@@ -1300,102 +1372,65 @@ function abrirModalEntrega(roteiroId, alunoId) {
   };
 }
 
-function abrirModalNotaInstrumento(instrumento, alunoId) {
+function abrirModalNovoRoteiro() {
   const estado = obterEstadoDocente();
-  const aluno = estado.alunos.find(a => a.id === String(alunoId));
-  const inst = INSTRUMENTOS_AVALIACAO.find(i => i.id === instrumento);
-  if (!aluno || !inst) return;
-
-  const reg = estado.notas[`${instrumento}|${alunoId}`] || { nota: null, observacao: '', dimensoes: null };
-  const calc = calcularFechamentoEstudante(aluno, estado);
-  const rubrica = inst.rubricaId ? MATRIZES_RUBRICA[inst.rubricaId] : null;
-  const dimsAtuais = reg.dimensoes || {};
-
-  const rubricaHtml = rubrica ? `
-    <div class="mb-3 p-3 rounded border" style="background: var(--bg-card-hover);">
-      <div class="d-flex justify-content-between align-items-center mb-2">
-        <strong class="fs-small text-heading"><i class="bi ${rubrica.icone} text-primary me-1"></i> Preenchimento opcional por Rubrica (4 × 2,5 pts)</strong>
-        <button type="button" class="btn btn-sm btn-outline-secondary" id="btnLimparDims">Limpar rubrica</button>
-      </div>
-      ${rubrica.dimensoes.map((dim, idx) => {
-        const val = dimsAtuais[`dim${idx}`];
-        return `
-          <div class="mb-2">
-            <div class="fs-label fw-bold text-heading mb-1">${escapeHtml(dim.titulo)}</div>
-            <div class="d-flex gap-1 flex-wrap">
-              ${dim.niveis.map(n => `
-                <button type="button" class="btn btn-sm ${val !== undefined && Math.abs(Number(val) - n.valor) < 0.05 ? 'btn-primary' : 'btn-outline-secondary'} aval-dim-btn"
-                  data-dim-idx="${idx}" data-dim-val="${n.valor}">
-                  ${escapeHtml(n.rotulo)}
-                </button>
-              `).join('')}
-            </div>
-          </div>
-        `;
-      }).join('')}
-    </div>
-  ` : '';
-
-  const dicaA4 = instrumento === 'A4'
-    ? `<div class="alert alert-info py-2 fs-small mb-3">
-        <strong>A4 por roteiros:</strong> média atual calculada dos roteiros avaliados (${calc.a4Info.avaliados}/${calc.a4Info.total}) = <strong>${formatarNota(calc.a4Info.origem === 'roteiros' ? calc.a4Info.nota : null)}</strong>.
-        Deixe o campo de nota vazio para usar automaticamente a média dos roteiros, ou informe uma nota para sobrescrever manualmente.
-      </div>`
-    : '';
+  const proxId = gerarProximoIdRoteiro(estado.roteiros);
+  const num = proxId.replace(/^R/, '');
 
   const corpo = abrirModalAvaliacao(
-    `${inst.codigo} — ${inst.nome}`,
-    `${aluno.nome} (${aluno.matricula}) • Peso atual: ${estado.pesos[inst.id]}%`,
+    'Adicionar Novo Roteiro / Entrega',
+    'O novo roteiro entra imediatamente na matriz de entregas, no fechamento e na publicação controlada.',
     `
-      <form id="formAvalNotaInst">
-        ${dicaA4}
-        ${rubricaHtml}
+      <form id="formAvalNovoRoteiro">
         <div class="row g-3 mb-3">
           <div class="col-md-4">
-            <label for="avalInstNota" class="form-label fw-bold fs-small">Nota (0,0 a 10,0)</label>
-            <input type="text" inputmode="decimal" id="avalInstNota" name="nota" class="form-control" value="${escapeHtml(campoNota(reg.nota))}" placeholder="vazio = sem nota">
+            <label for="avalNovoRotId" class="form-label fw-bold fs-small">Identificador</label>
+            <input type="text" id="avalNovoRotId" name="id" class="form-control font-code" value="${escapeHtml(proxId)}" required>
           </div>
-          <div class="col-md-8">
-            <label for="avalInstObs" class="form-label fw-bold fs-small">Parecer / Observação (visível ao aluno após publicação)</label>
-            <textarea id="avalInstObs" name="observacao" class="form-control" rows="3" maxlength="800" placeholder="Devolutiva formativa sobre este instrumento...">${escapeHtml(reg.observacao || '')}</textarea>
+          <div class="col-md-4">
+            <label for="avalNovoRotCodigo" class="form-label fw-bold fs-small">Nome na Tabela</label>
+            <input type="text" id="avalNovoRotCodigo" name="codigo" class="form-control" value="Roteiro ${escapeHtml(num)}" required>
+          </div>
+          <div class="col-md-4">
+            <label for="avalNovoRotCurto" class="form-label fw-bold fs-small">Rótulo Curto</label>
+            <input type="text" id="avalNovoRotCurto" name="curto" class="form-control" value="${escapeHtml(proxId)}" required>
           </div>
         </div>
+
+        <div class="mb-3">
+          <label for="avalNovoRotTitulo" class="form-label fw-bold fs-small">Título / Descrição</label>
+          <input type="text" id="avalNovoRotTitulo" name="titulo" class="form-control" placeholder="Ex.: Autenticação JWT & Deploy da Aplicação" required>
+        </div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-md-5">
+            <label for="avalNovoRotOrigem" class="form-label fw-bold fs-small">Origem da Entrega</label>
+            <select id="avalNovoRotOrigem" name="origem" class="form-select">
+              <option value="repositorio" selected>Repositório GitHub do aluno</option>
+              <option value="sigaa">Entrega oficial no SIGAA</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label for="avalNovoRotPrazo" class="form-label fw-bold fs-small">Prazo (opcional)</label>
+            <input type="date" id="avalNovoRotPrazo" name="prazo" class="form-control">
+          </div>
+          <div class="col-md-3">
+            <label for="avalNovoRotPeso" class="form-label fw-bold fs-small">Peso</label>
+            <input type="number" step="0.5" min="0" max="100" id="avalNovoRotPeso" name="peso" class="form-control" value="1" required>
+          </div>
+        </div>
+
         <div id="avalModalErro" class="alert alert-danger py-2 fs-small d-none"></div>
         <div class="d-flex justify-content-end gap-2 pt-2 border-top">
           <button type="button" class="btn btn-outline-secondary" id="btnAvalModalCancelar">Cancelar</button>
-          <button type="submit" class="btn btn-success" id="btnAvalModalSalvar"><i class="fa-solid fa-floppy-disk me-1"></i> Salvar Nota</button>
+          <button type="submit" class="btn btn-success" id="btnAvalModalSalvar"><i class="fa-solid fa-plus me-1"></i> Adicionar Roteiro</button>
         </div>
       </form>
     `
   );
 
-  const dimsSelecionadas = { ...dimsAtuais };
-  corpo.querySelectorAll('.aval-dim-btn').forEach(b => {
-    b.onclick = () => {
-      const idx = Number(b.dataset.dimIdx);
-      const val = Number(b.dataset.dimVal);
-      dimsSelecionadas[`dim${idx}`] = val;
-      corpo.querySelectorAll(`.aval-dim-btn[data-dim-idx="${idx}"]`).forEach(o => {
-        o.className = `btn btn-sm ${o === b ? 'btn-primary' : 'btn-outline-secondary'} aval-dim-btn`;
-      });
-      const vals = Object.values(dimsSelecionadas).map(Number).filter(n => !Number.isNaN(n));
-      if (vals.length > 0) {
-        const soma = vals.reduce((t, x) => t + x, 0);
-        corpo.querySelector('#avalInstNota').value = formatarNota(Math.min(10, soma));
-      }
-    };
-  });
-
-  const btnLimpar = corpo.querySelector('#btnLimparDims');
-  if (btnLimpar) {
-    btnLimpar.onclick = () => {
-      Object.keys(dimsSelecionadas).forEach(k => delete dimsSelecionadas[k]);
-      corpo.querySelectorAll('.aval-dim-btn').forEach(o => { o.className = 'btn btn-sm btn-outline-secondary aval-dim-btn'; });
-    };
-  }
-
   corpo.querySelector('#btnAvalModalCancelar').onclick = fecharModalAvaliacao;
-  corpo.querySelector('#formAvalNotaInst').onsubmit = async (e) => {
+  corpo.querySelector('#formAvalNovoRoteiro').onsubmit = async (e) => {
     e.preventDefault();
     const btn = corpo.querySelector('#btnAvalModalSalvar');
     const errBox = corpo.querySelector('#avalModalErro');
@@ -1403,18 +1438,125 @@ function abrirModalNotaInstrumento(instrumento, alunoId) {
     btn.disabled = true;
     try {
       const fd = new FormData(e.target);
-      await salvarNotaInstrumento({
-        alunoId: aluno.id,
-        instrumento,
-        nota: fd.get('nota'),
-        observacao: fd.get('observacao'),
-        dimensoes: Object.keys(dimsSelecionadas).length ? dimsSelecionadas : null
+      await adicionarNovoRoteiro({
+        id: fd.get('id'),
+        codigo: fd.get('codigo'),
+        curto: fd.get('curto'),
+        titulo: fd.get('titulo'),
+        origem: fd.get('origem'),
+        prazo: fd.get('prazo'),
+        peso: fd.get('peso')
       });
       fecharModalAvaliacao();
       renderizarAbaAvaliacao();
-      showToast('Nota registrada', `${inst.codigo} de ${aluno.nome} salva.`, 'fa-solid fa-award text-success');
+      showToast('Roteiro adicionado', `${fd.get('codigo')} incluído no sistema avaliativo.`, 'fa-solid fa-circle-check text-success');
     } catch (err) {
-      errBox.textContent = err.message || 'Erro ao salvar nota.';
+      errBox.textContent = err.message || 'Erro ao adicionar roteiro.';
+      errBox.classList.remove('d-none');
+      btn.disabled = false;
+    }
+  };
+}
+
+function abrirModalRepoAluno(alunoId) {
+  const estado = obterEstadoDocente();
+  const aluno = estado.alunos.find(a => a.id === String(alunoId));
+  if (!aluno) return;
+
+  const corpo = abrirModalAvaliacao(
+    `Repositório GitHub — ${aluno.nome}`,
+    `Matrícula: ${aluno.matricula || '—'} • Armazenado apenas na planilha privada`,
+    `
+      <form id="formAvalRepoAluno">
+        <div class="mb-3">
+          <label for="avalRepoUrl" class="form-label fw-bold fs-small">URL do Repositório Principal (ou perfil GitHub)</label>
+          <input type="url" id="avalRepoUrl" name="repoGithub" class="form-control font-code" value="${escapeHtml(aluno.repoGithub || '')}" placeholder="https://github.com/usuario/prog-internet-2026">
+          <div class="form-text fs-label text-muted">Deixe vazio para remover o vínculo. Nunca é gravado em arquivos públicos do site.</div>
+        </div>
+        <div id="avalModalErro" class="alert alert-danger py-2 fs-small d-none"></div>
+        <div class="d-flex justify-content-end gap-2 pt-2 border-top">
+          <button type="button" class="btn btn-outline-secondary" id="btnAvalModalCancelar">Cancelar</button>
+          <button type="submit" class="btn btn-success" id="btnAvalModalSalvar"><i class="fa-solid fa-floppy-disk me-1"></i> Salvar Repositório</button>
+        </div>
+      </form>
+    `
+  );
+
+  corpo.querySelector('#btnAvalModalCancelar').onclick = fecharModalAvaliacao;
+  corpo.querySelector('#formAvalRepoAluno').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = corpo.querySelector('#btnAvalModalSalvar');
+    const errBox = corpo.querySelector('#avalModalErro');
+    errBox.classList.add('d-none');
+    btn.disabled = true;
+    try {
+      const fd = new FormData(e.target);
+      await salvarDadosAlunoAvaliacao({
+        ...aluno,
+        repoGithub: fd.get('repoGithub')
+      });
+      fecharModalAvaliacao();
+      renderizarAbaAvaliacao();
+      showToast('Repositório salvo', `Repositório GitHub de ${aluno.nome} atualizado.`, 'bi bi-github text-success');
+    } catch (err) {
+      errBox.textContent = err.message || 'Erro ao salvar repositório.';
+      errBox.classList.remove('d-none');
+      btn.disabled = false;
+    }
+  };
+}
+
+function abrirModalImportarRepos() {
+  const estado = obterEstadoDocente();
+  const corpo = abrirModalAvaliacao(
+    'Importar Repositórios GitHub em Lote',
+    'Cole uma lista "Nome; https://github.com/usuario/repositorio" ou JSON — gravado apenas na planilha privada.',
+    `
+      <form id="formAvalImportRepos">
+        <div class="mb-3">
+          <label for="avalImportReposTxt" class="form-label fw-bold fs-small">Estudantes e URLs dos repositórios</label>
+          <textarea id="avalImportReposTxt" name="texto" class="form-control font-code" rows="8" required placeholder="Nome do Estudante; https://github.com/usuario-exemplo/progweb2&#10;Outro Estudante; https://github.com/outro-usuario/prog-internet-2"></textarea>
+        </div>
+        <div id="avalImportReposPreview" class="mb-3 fs-small text-muted"></div>
+        <div id="avalModalErro" class="alert alert-danger py-2 fs-small d-none"></div>
+        <div class="d-flex justify-content-end gap-2 pt-2 border-top">
+          <button type="button" class="btn btn-outline-secondary" id="btnAvalModalCancelar">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btnAvalModalSalvar"><i class="bi bi-github me-1"></i> Importar Repositórios</button>
+        </div>
+      </form>
+    `
+  );
+
+  const txt = corpo.querySelector('#avalImportReposTxt');
+  const prev = corpo.querySelector('#avalImportReposPreview');
+  txt.addEventListener('input', () => {
+    try {
+      const { itens, naoEncontrados } = parsearLoteRepositorios(txt.value, estado.alunos);
+      prev.innerHTML = itens.length
+        ? `<span class="text-success fw-bold">${itens.length} estudante(s) reconhecido(s)</span>${naoEncontrados.length ? ` • <span class="text-warning">Não localizados: ${escapeHtml(naoEncontrados.join(', '))}</span>` : ''}`
+        : '';
+    } catch (err) {
+      prev.innerHTML = `<span class="text-danger">${escapeHtml(err.message)}</span>`;
+    }
+  });
+
+  corpo.querySelector('#btnAvalModalCancelar').onclick = fecharModalAvaliacao;
+  corpo.querySelector('#formAvalImportRepos').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = corpo.querySelector('#btnAvalModalSalvar');
+    const errBox = corpo.querySelector('#avalModalErro');
+    errBox.classList.add('d-none');
+    btn.disabled = true;
+    try {
+      const { itens, naoEncontrados } = parsearLoteRepositorios(txt.value, estado.alunos);
+      if (!itens.length) throw new Error('Nenhum estudante da turma foi reconhecido.');
+      const res = await importarRepositoriosLote(itens);
+      fecharModalAvaliacao();
+      renderizarAbaAvaliacao();
+      const extra = naoEncontrados.length ? ` (${naoEncontrados.length} não localizado(s))` : '';
+      showToast('Repositórios importados', `${res.total} vínculo(s) salvos na planilha privada${extra}.`, 'bi bi-github text-success');
+    } catch (err) {
+      errBox.textContent = err.message || 'Erro ao importar repositórios.';
       errBox.classList.remove('d-none');
       btn.disabled = false;
     }
@@ -1427,7 +1569,7 @@ function abrirModalImportarLote() {
 
   const corpo = abrirModalAvaliacao(
     'Importar Entregas em Lote (Planilha Privada)',
-    'Cole uma lista em formato "Nome; status; link; data; observação" ou JSON — nada é salvo no repositório público.',
+    'Cole uma lista em formato "Nome; status; link; data; observação; nota" ou JSON — nada é salvo no repositório público.',
     `
       <form id="formAvalImportLote">
         <div class="mb-3">
@@ -1439,7 +1581,7 @@ function abrirModalImportarLote() {
         <div class="mb-3">
           <label for="avalImportTexto" class="form-label fw-bold fs-small">Dados das entregas (uma linha por estudante ou JSON)</label>
           <textarea id="avalImportTexto" name="texto" class="form-control font-code" rows="8" required placeholder="Antonio Duarte de Avila Neto; entregue; https://...; 2026-10-01; Entregue com link&#10;Bernardo Luz da Silva; nao_entregue; ; ; Não entregou no SIGAA"></textarea>
-          <div class="form-text fs-label text-muted">Status aceitos: <code>entregue</code>, <code>pendente_conferencia</code>, <code>nao_entregue</code>.</div>
+          <div class="form-text fs-label text-muted">Status aceitos: <code>entregue</code>, <code>pendente_conferencia</code>, <code>nao_entregue</code>. A 6ª coluna (nota) é opcional.</div>
         </div>
         <div id="avalImportPreview" class="mb-3 fs-small text-muted"></div>
         <div id="avalModalErro" class="alert alert-danger py-2 fs-small d-none"></div>
@@ -1495,15 +1637,19 @@ function abrirModalNotificarAluno(alunoId) {
   const aluno = estado.alunos.find(a => a.id === String(alunoId));
   if (!aluno) return;
   const calc = calcularFechamentoEstudante(aluno, estado);
+  const rots = obterRoteirosNoCalculo(estado);
+
+  const linhasRot = rots.map(r => {
+    const info = calc.porRoteiro[r.id];
+    const stInfo = STATUS_ENTREGA_MAP[info ? info.status : ''] || STATUS_ENTREGA_MAP[''];
+    return `• ${r.codigo} (peso ${r.peso}): ${stInfo.rotulo} | Nota: ${formatarNota(info ? info.nota : null)}`;
+  });
 
   const resumoAuto = [
     `Olá, ${aluno.nome.split(' ')[0]},`,
     '',
-    'Segue a atualização do seu acompanhamento em Programação para a Internet 2:',
-    `• A1 (Prova Teórica): ${formatarNota(calc.A1)}`,
-    `• A2 (Curso SNCT): ${formatarNota(calc.A2)}`,
-    `• A3 (Vitrine Flask): ${formatarNota(calc.A3)}`,
-    `• A4 (Roteiros & Participação): ${formatarNota(calc.A4)}`,
+    'Segue a atualização do seu acompanhamento em Programação para a Internet 2 (Roteiros & Entregas):',
+    ...linhasRot,
     `• Média ${calc.parcial ? 'Parcial' : 'Final'}: ${formatarNota(calc.mediaFinal)}`,
     '',
     'Em caso de dúvidas, procure o professor no atendimento ou laboratório.'
@@ -1516,11 +1662,11 @@ function abrirModalNotificarAluno(alunoId) {
       <form id="formAvalNotif">
         <div class="mb-3">
           <label for="avalNotifAssunto" class="form-label fw-bold fs-small">Assunto</label>
-          <input type="text" id="avalNotifAssunto" name="assunto" class="form-control" value="[ProgWeb 2] Atualização de Avaliações e Entregas" required>
+          <input type="text" id="avalNotifAssunto" name="assunto" class="form-control" value="[ProgWeb 2] Atualização de Roteiros e Avaliações" required>
         </div>
         <div class="mb-3">
           <label for="avalNotifMsg" class="form-label fw-bold fs-small">Mensagem</label>
-          <textarea id="avalNotifMsg" name="mensagem" class="form-control" rows="8" required>${escapeHtml(resumoAuto)}</textarea>
+          <textarea id="avalNotifMsg" name="mensagem" class="form-control" rows="9" required>${escapeHtml(resumoAuto)}</textarea>
         </div>
         <div id="avalModalErro" class="alert alert-danger py-2 fs-small d-none"></div>
         <div class="d-flex justify-content-end gap-2 pt-2 border-top">
@@ -1620,11 +1766,23 @@ function ligarEventosDocente(root, estado) {
   const btnSync = root.querySelector('#btnAvalSincronizar');
   if (btnSync) btnSync.onclick = () => atualizarAbaAvaliacao(true);
 
+  const btnNovoHeader = root.querySelector('#btnAvalNovoRoteiroHeader');
+  if (btnNovoHeader) btnNovoHeader.onclick = abrirModalNovoRoteiro;
+
+  const btnNovo = root.querySelector('#btnAvalNovoRoteiro');
+  if (btnNovo) btnNovo.onclick = abrirModalNovoRoteiro;
+
+  const btnNovoConfig = root.querySelector('#btnAvalNovoRoteiroConfig');
+  if (btnNovoConfig) btnNovoConfig.onclick = abrirModalNovoRoteiro;
+
   const btnImportHeader = root.querySelector('#btnAvalImportarLoteHeader');
   if (btnImportHeader) btnImportHeader.onclick = abrirModalImportarLote;
 
   const btnImport = root.querySelector('#btnAvalImportarLote');
   if (btnImport) btnImport.onclick = abrirModalImportarLote;
+
+  const btnImportRepos = root.querySelector('#btnAvalImportarReposLote');
+  if (btnImportRepos) btnImportRepos.onclick = abrirModalImportarRepos;
 
   const btnCopiarHeader = root.querySelector('#btnAvalCopiarSigaaHeader');
   if (btnCopiarHeader) btnCopiarHeader.onclick = () => copiarTsvSigaa(root);
@@ -1653,18 +1811,7 @@ function ligarEventosDocente(root, estado) {
     };
   }
 
-  const inpBuscaNotas = root.querySelector('#avalBuscaNotas');
-  if (inpBuscaNotas) {
-    inpBuscaNotas.oninput = () => {
-      buscaNotas = inpBuscaNotas.value;
-      const pos = inpBuscaNotas.selectionStart;
-      renderizarAbaAvaliacao();
-      const novo = document.getElementById('avalBuscaNotas');
-      if (novo) { novo.focus(); novo.setSelectionRange(pos, pos); }
-    };
-  }
-
-  // Células de entrega
+  // Células de entrega/nota
   root.querySelectorAll('[data-edit-entrega]').forEach(btn => {
     btn.onclick = () => {
       const [rotId, alunoId] = btn.dataset.editEntrega.split('|');
@@ -1672,12 +1819,9 @@ function ligarEventosDocente(root, estado) {
     };
   });
 
-  // Células de nota
-  root.querySelectorAll('[data-edit-nota]').forEach(btn => {
-    btn.onclick = () => {
-      const [inst, alunoId] = btn.dataset.editNota.split('|');
-      abrirModalNotaInstrumento(inst, alunoId);
-    };
+  // Edição do repositório GitHub do estudante
+  root.querySelectorAll('[data-edit-repo-aluno]').forEach(btn => {
+    btn.onclick = () => abrirModalRepoAluno(btn.dataset.editRepoAluno);
   });
 
   // Notificação individual
@@ -1715,21 +1859,12 @@ function ligarEventosDocente(root, estado) {
     };
   });
 
-  // Formulário de pesos & roteiros
+  // Formulário de roteiros & pesos
   const formPesos = root.querySelector('#formAvalConfigPesos');
   if (formPesos) {
     const atualizarSomas = () => {
-      const s = ['A1', 'A2', 'A3', 'A4'].reduce((t, k) => {
-        const inp = formPesos.querySelector(`[name="peso_${k}"]`);
-        return t + (Number(inp ? inp.value : 0) || 0);
-      }, 0);
-      const statusEl = formPesos.querySelector('#avalSomaPesosStatus');
-      if (statusEl) {
-        const ok = Math.abs(s - 100) < 0.01;
-        statusEl.className = `fw-bold fs-small ${ok ? 'text-success' : 'text-danger'}`;
-        statusEl.textContent = `Soma dos instrumentos: ${s}%${ok ? ' (OK)' : ' — precisa somar exatamente 100%'}`;
-      }
       let somaRot = 0;
+      let ativosQtd = 0;
       const ativosMap = {};
       estado.roteiros.forEach(r => {
         const chkAtivo = formPesos.querySelector(`[name="ativo_rot_${r.id}"]`);
@@ -1737,7 +1872,10 @@ function ligarEventosDocente(root, estado) {
         const ativo = chkAtivo ? chkAtivo.checked : false;
         const peso = Number(inpPeso ? inpPeso.value : 0) || 0;
         ativosMap[r.id] = { ativo, peso };
-        if (ativo) somaRot += peso;
+        if (ativo) {
+          ativosQtd++;
+          somaRot += peso;
+        }
       });
       estado.roteiros.forEach(r => {
         const cel = formPesos.querySelector(`[data-fatia-rot="${r.id}"]`);
@@ -1746,59 +1884,81 @@ function ligarEventosDocente(root, estado) {
           cel.textContent = info.ativo && somaRot > 0 ? `${Math.round((info.peso / somaRot) * 100)}%` : '—';
         }
       });
+      const statusEl = formPesos.querySelector('#avalSomaPesosStatus');
+      if (statusEl) {
+        const ok = ativosQtd > 0 && somaRot > 0;
+        statusEl.className = `fw-bold fs-small ${ok ? 'text-success' : 'text-danger'}`;
+        statusEl.textContent = ok
+          ? `${ativosQtd} roteiro(s) ativo(s) • Soma dos pesos: ${somaRot}`
+          : 'Mantenha pelo menos um roteiro ativo com peso maior que zero.';
+      }
     };
 
     formPesos.addEventListener('input', atualizarSomas);
     formPesos.addEventListener('change', atualizarSomas);
     atualizarSomas();
 
-    const btnReset = formPesos.querySelector('#btnAvalRestaurarPesos');
-    if (btnReset) {
-      btnReset.onclick = () => {
-        Object.entries(PESOS_INSTRUMENTOS_PADRAO).forEach(([k, v]) => {
-          const inp = formPesos.querySelector(`[name="peso_${k}"]`);
-          if (inp) inp.value = v;
+    const btnIgualar = formPesos.querySelector('#btnAvalIgualarPesos');
+    if (btnIgualar) {
+      btnIgualar.onclick = () => {
+        estado.roteiros.forEach(r => {
+          const inp = formPesos.querySelector(`[name="peso_rot_${r.id}"]`);
+          if (inp) inp.value = 1;
         });
         atualizarSomas();
       };
     }
+
+    formPesos.querySelectorAll('[data-remover-roteiro]').forEach(btn => {
+      btn.onclick = async () => {
+        const rotId = btn.dataset.removerRoteiro;
+        try {
+          await removerRoteiroCustomizado(rotId);
+          renderizarAbaAvaliacao();
+          showToast('Roteiro removido', `${rotId} retirado da lista.`, 'fa-solid fa-trash-can text-success');
+        } catch (err) {
+          showToast('Não removido', err.message || 'Erro ao remover roteiro.', 'fa-solid fa-triangle-exclamation text-warning');
+        }
+      };
+    });
 
     formPesos.onsubmit = async (e) => {
       e.preventDefault();
       const btn = formPesos.querySelector('#btnAvalSalvarPesos');
       btn.disabled = true;
       try {
-        const novosPesos = {
-          A1: formPesos.querySelector('[name="peso_A1"]').value,
-          A2: formPesos.querySelector('[name="peso_A2"]').value,
-          A3: formPesos.querySelector('[name="peso_A3"]').value,
-          A4: formPesos.querySelector('[name="peso_A4"]').value
-        };
-        const novosRoteiros = estado.roteiros.map(r => ({
-          ...r,
-          titulo: formPesos.querySelector(`[name="titulo_${r.id}"]`).value.trim() || r.titulo,
-          prazo: formPesos.querySelector(`[name="prazo_${r.id}"]`).value,
-          peso: Number(formPesos.querySelector(`[name="peso_rot_${r.id}"]`).value) || 0,
-          ativo: Boolean(formPesos.querySelector(`[name="ativo_rot_${r.id}"]`).checked)
-        }));
-        await salvarPesosAvaliacao({ pesos: novosPesos, roteiros: novosRoteiros });
+        const novosRoteiros = estado.roteiros.map(r => {
+          const codigoVal = formPesos.querySelector(`[name="codigo_${r.id}"]`).value.trim() || r.codigo;
+          const origemVal = formPesos.querySelector(`[name="origem_${r.id}"]`).value;
+          return {
+            ...r,
+            codigo: codigoVal,
+            curto: r.curto || r.id,
+            titulo: formPesos.querySelector(`[name="titulo_${r.id}"]`).value.trim() || r.titulo,
+            origem: origemVal,
+            prazo: formPesos.querySelector(`[name="prazo_${r.id}"]`).value,
+            peso: Number(formPesos.querySelector(`[name="peso_rot_${r.id}"]`).value) || 0,
+            ativo: Boolean(formPesos.querySelector(`[name="ativo_rot_${r.id}"]`).checked)
+          };
+        });
+        await salvarRoteirosAvaliacao(novosRoteiros);
         renderizarAbaAvaliacao();
-        showToast('Pesos atualizados', 'Fórmula de fechamento e roteiros recalculados.', 'fa-solid fa-sliders text-success');
+        showToast('Roteiros e pesos salvos', 'Fórmula de fechamento recalculada.', 'fa-solid fa-sliders text-success');
       } catch (err) {
         btn.disabled = false;
-        showToast('Atenção nos pesos', err.message || 'Erro ao salvar pesos.', 'fa-solid fa-triangle-exclamation text-warning');
+        showToast('Atenção na configuração', err.message || 'Erro ao salvar roteiros.', 'fa-solid fa-triangle-exclamation text-warning');
       }
     };
   }
 
-  // Alternar ativo/inativo na sub-aba Turma SIGAA
+  // Alternar ativo/inativo na sub-aba Turma & Repositórios
   root.querySelectorAll('[data-toggle-aluno-ativo]').forEach(chk => {
     chk.onchange = async () => {
       const id = chk.dataset.toggleAlunoAtivo;
       const al = estado.alunos.find(a => a.id === id);
       if (!al) return;
       try {
-        await salvarStatusAlunoAvaliacao({ ...al, ativo: chk.checked });
+        await salvarDadosAlunoAvaliacao({ ...al, ativo: chk.checked });
         contextoHost.aoAtualizarAlunos(obterEstadoDocente().alunos);
         renderizarAbaAvaliacao();
         showToast(

@@ -22,8 +22,8 @@ import {
   atualizarAbaAvaliacao,
   trocarSubAbaAvaliacao,
   renderizarAbaAvaliacao
-} from "./views/avaliacaoView.js?v=20261208_aval";
-import { gerarTSVSigaa, obterEstadoDocente } from "./services/avaliacaoService.js?v=20261208_aval";
+} from "./views/avaliacaoView.js?v=20261208_aval2";
+import { gerarTSVSigaa, obterEstadoDocente } from "./services/avaliacaoService.js?v=20261208_aval2";
 
 
 // Exportação no namespace window.ProgWeb2
@@ -1137,7 +1137,7 @@ window.ProgWeb2 = {
       { id: 'tab-mural', nome: '4. Mural de Recados', icone: 'bi bi-chat-quote-fill', cor: 'text-warning', grupo: 'Comunicação & Equipes', descricao: 'Mural de comunicados oficiais e recados colaborativos das frentes', padrao: true, fixo: false },
       { id: 'tab-demandas', nome: '5. Demandas & Checkpoints', icone: 'fa-solid fa-list-check', cor: 'text-primary', grupo: 'Extensão & Entregas', descricao: 'Gestão ágil de sprints, entregas de laboratório e checkpoints', padrao: true, fixo: false },
       { id: 'tab-raio-x', nome: '0. Raio-X & Panorama Geral', icone: 'bi bi-speedometer2', cor: 'text-primary', grupo: 'Visão Geral', descricao: 'Panorama conceitual, arquitetura em camadas e objetivos da UC', padrao: false, fixo: false },
-      { id: 'tab-avaliacao', nome: '6. Sistema Avaliativo & Rubricas', icone: 'bi bi-calculator-fill', cor: 'text-warning', grupo: 'Avaliação & PPC', descricao: 'Critérios das avaliações A1, A2 e A3 e simulador de notas', padrao: false, fixo: false },
+      { id: 'tab-avaliacao', nome: '6. Sistema Avaliativo & Rubricas', icone: 'bi bi-calculator-fill', cor: 'text-warning', grupo: 'Avaliação & PPC', descricao: 'Roteiros implementados, entregas SIGAA/GitHub, rubricas e fechamento SIGAA', padrao: false, fixo: false },
       { id: 'tab-ementa', nome: '7. Ementa Oficial & PPC', icone: 'bi bi-book-half', cor: 'text-secondary', grupo: 'Avaliação & PPC', descricao: 'Conteúdo programático formal e bibliografia básica/complementar', padrao: false, fixo: false },
       { id: 'tab-sigaa', nome: '8. Central de Tarefas no SIGAA', icone: 'bi bi-mortarboard-fill', cor: 'text-primary', grupo: 'Avaliação & PPC', descricao: 'Controle de prazos e sincronização de envios no SIGAA', padrao: false, fixo: false }
     ];

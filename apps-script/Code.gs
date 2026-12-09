@@ -176,39 +176,41 @@ function instalar() {
   // 5. Aba Estudantes
   var abaEstudantes = obterOuCriarAba(ss, 'Estudantes');
   if (abaEstudantes.getLastRow() === 0) {
-    abaEstudantes.appendRow(['id', 'matricula', 'nome', 'equipe', 'email', 'ativo']);
+    abaEstudantes.appendRow(['id', 'matricula', 'nome', 'equipe', 'email', 'ativo', 'repo_github']);
     formatarCabecalho(abaEstudantes, '#334155');
 
     var estudantes = [
-      ['1', '202510706080', 'Antonio Duarte de Avila Neto', 'Sem equipe definida', 'antonioduarte1991@hotmail.com', 'true'],
-      ['2', '202510704356', 'Arthur Bressan Silva', 'Sem equipe definida', 'arthurbressan789@gmail.com', 'false'],
-      ['3', '202510704359', 'Bernardo Luz da Silva', 'Sem equipe definida', 'bernardinholuz@gmail.com', 'true'],
-      ['4', '202510704126', 'Caio Siega Larroque', 'Sem equipe definida', 'caio1611sl@gmail.com', 'true'],
-      ['5', '202510704365', 'Felipe Machado da Silveira', 'Sem equipe definida', 'felipems3004@gmail.com', 'true'],
-      ['6', '202510704131', 'Gustavo Freitas Lima', 'Sem equipe definida', 'sinarasurfvilla@hotmail.com', 'false'],
-      ['7', '202510705413', 'Henrique de Souza Figueredo', 'Sem equipe definida', 'figueredosouzahenrique@gmail.com', 'false'],
-      ['8', '202510706851', 'Henrique Marcondes de Medeiros', 'Sem equipe definida', 'henrique.marcondes@outlook.com', 'true'],
-      ['9', '202510704132', 'Igor Goncalves Pinheiro', 'Sem equipe definida', 'igorgoncalvesp20@gmail.com', 'false'],
-      ['10', '202510704367', 'Igor Strauch Perrot', 'Sem equipe definida', 'igorperrot006@gmail.com', 'true'],
-      ['11', '202510704139', 'Jhulia Vitoria Adao dos Santos', 'Sem equipe definida', 'jhuliavitoria226@gmail.com', 'true'],
-      ['12', '202510704146', 'Julia Melo Fonseca', 'Sem equipe definida', 'mfjulia07@gmail.com', 'true'],
-      ['13', '202510704369', 'Kauan Souza de Oliveira', 'Sem equipe definida', 'kauansouzadeoliveira12@gmail.com', 'true'],
-      ['14', '202510705417', 'Luana Lazzarin Toebe', 'Sem equipe definida', 'luanalazzarinrodrigues@gmail.com', 'true'],
-      ['15', '202510706157', 'Marina Carmen Cornelius', 'Sem equipe definida', 'marina.c.cornelius@gmail.com', 'true'],
-      ['16', '202510704351', 'Pietro Caetano Fleith', 'Sem equipe definida', 'ceco1995@gmail.com', 'true'],
-      ['17', '202510704374', 'Rafael Bittencourt Fenianos', 'Sem equipe definida', 'fenianosrafael@gmail.com', 'true'],
-      ['18', '202510704352', 'Renan Gomes Pinto', 'Sem equipe definida', 'rgomespinto19@gmail.com', 'true'],
-      ['19', '202523204395', 'Sabrina Moro Villela Pacheco', 'Sem equipe definida', 'sabrinap@ifsc.edu.br', 'true'],
-      ['20', '202510706162', 'Samuel da Silveira Dick', 'Sem equipe definida', 'samuka.silveira@gmail.com', 'true'],
-      ['21', '202510704353', 'Valentim Aita do Nascimento', 'Sem equipe definida', 'valentim.2018307217@aluno.iffar.edu.br', 'true'],
-      ['22', '202510704379', 'Victor Fioravante Xavier', 'Sem equipe definida', 'victor.f2006@aluno.ifsc.edu.br', 'false'],
-      ['23', '202510704380', 'Victor Sirigu Hasegawa', 'Sem equipe definida', 'victor.sirigu@gmail.com', 'true'],
-      ['24', '202510704355', 'Yan Martins Ody', 'Sem equipe definida', 'yanescoteiro@gmail.com', 'true']
+      ['1', '202510706080', 'Antonio Duarte de Avila Neto', 'Sem equipe definida', 'antonioduarte1991@hotmail.com', 'true', ''],
+      ['2', '202510704356', 'Arthur Bressan Silva', 'Sem equipe definida', 'arthurbressan789@gmail.com', 'false', ''],
+      ['3', '202510704359', 'Bernardo Luz da Silva', 'Sem equipe definida', 'bernardinholuz@gmail.com', 'true', ''],
+      ['4', '202510704126', 'Caio Siega Larroque', 'Sem equipe definida', 'caio1611sl@gmail.com', 'true', ''],
+      ['5', '202510704365', 'Felipe Machado da Silveira', 'Sem equipe definida', 'felipems3004@gmail.com', 'true', ''],
+      ['6', '202510704131', 'Gustavo Freitas Lima', 'Sem equipe definida', 'sinarasurfvilla@hotmail.com', 'false', ''],
+      ['7', '202510705413', 'Henrique de Souza Figueredo', 'Sem equipe definida', 'figueredosouzahenrique@gmail.com', 'false', ''],
+      ['8', '202510706851', 'Henrique Marcondes de Medeiros', 'Sem equipe definida', 'henrique.marcondes@outlook.com', 'true', ''],
+      ['9', '202510704132', 'Igor Goncalves Pinheiro', 'Sem equipe definida', 'igorgoncalvesp20@gmail.com', 'false', ''],
+      ['10', '202510704367', 'Igor Strauch Perrot', 'Sem equipe definida', 'igorperrot006@gmail.com', 'true', ''],
+      ['11', '202510704139', 'Jhulia Vitoria Adao dos Santos', 'Sem equipe definida', 'jhuliavitoria226@gmail.com', 'true', ''],
+      ['12', '202510704146', 'Julia Melo Fonseca', 'Sem equipe definida', 'mfjulia07@gmail.com', 'true', ''],
+      ['13', '202510704369', 'Kauan Souza de Oliveira', 'Sem equipe definida', 'kauansouzadeoliveira12@gmail.com', 'true', ''],
+      ['14', '202510705417', 'Luana Lazzarin Toebe', 'Sem equipe definida', 'luanalazzarinrodrigues@gmail.com', 'true', ''],
+      ['15', '202510706157', 'Marina Carmen Cornelius', 'Sem equipe definida', 'marina.c.cornelius@gmail.com', 'true', ''],
+      ['16', '202510704351', 'Pietro Caetano Fleith', 'Sem equipe definida', 'ceco1995@gmail.com', 'true', ''],
+      ['17', '202510704374', 'Rafael Bittencourt Fenianos', 'Sem equipe definida', 'fenianosrafael@gmail.com', 'true', ''],
+      ['18', '202510704352', 'Renan Gomes Pinto', 'Sem equipe definida', 'rgomespinto19@gmail.com', 'true', ''],
+      ['19', '202523204395', 'Sabrina Moro Villela Pacheco', 'Sem equipe definida', 'sabrinap@ifsc.edu.br', 'true', ''],
+      ['20', '202510706162', 'Samuel da Silveira Dick', 'Sem equipe definida', 'samuka.silveira@gmail.com', 'true', ''],
+      ['21', '202510704353', 'Valentim Aita do Nascimento', 'Sem equipe definida', 'valentim.2018307217@aluno.iffar.edu.br', 'true', ''],
+      ['22', '202510704379', 'Victor Fioravante Xavier', 'Sem equipe definida', 'victor.f2006@aluno.ifsc.edu.br', 'false', ''],
+      ['23', '202510704380', 'Victor Sirigu Hasegawa', 'Sem equipe definida', 'victor.sirigu@gmail.com', 'true', ''],
+      ['24', '202510704355', 'Yan Martins Ody', 'Sem equipe definida', 'yanescoteiro@gmail.com', 'true', '']
     ];
 
     estudantes.forEach(function(est) {
       abaEstudantes.appendRow(est);
     });
+  } else {
+    garantirColunasEstudantes_(abaEstudantes);
   }
 
   // 6. Aba Candidaturas_SNCT (Frentes de Trabalho da Turma)
@@ -323,7 +325,7 @@ function doPost(e) {
       return jsonResponse(salvarNotaInstrumentoPrivada_(ss, uDocNota, req));
     }
 
-    if (acao === 'salvar_pesos_avaliacao') {
+    if (acao === 'salvar_pesos_avaliacao' || acao === 'salvar_roteiros_avaliacao') {
       var uDocPesos = autenticarGoogle_(req.idToken);
       exigirDocente_(uDocPesos);
       return jsonResponse(salvarPesosAvaliacaoPrivada_(ss, uDocPesos, req));
@@ -1727,15 +1729,38 @@ var CAB_AVAL_ENTREGAS = ['chave', 'aluno_id', 'roteiro_id', 'status', 'link', 'd
 var CAB_AVAL_NOTAS = ['chave', 'aluno_id', 'instrumento', 'nota', 'observacao', 'dimensoes_json', 'atualizado_em', 'docente'];
 var CAB_AVAL_HIST = ['data_hora', 'docente', 'item', 'alvo', 'anterior', 'novo'];
 
-var PESOS_AVAL_PADRAO = { A1: 20, A2: 20, A3: 35, A4: 25 };
 var ROTEIROS_AVAL_PADRAO = [
-  { id: 'R01', codigo: 'Roteiro 01', curto: 'R01', titulo: 'HTML5, CSS3 & Bootstrap 5', prazo: '', peso: 1, ativo: true, publicado: false },
-  { id: 'R02', codigo: 'Roteiro 02', curto: 'R02', titulo: 'JavaScript Interativo & DOM', prazo: '', peso: 1, ativo: true, publicado: false },
-  { id: 'R03', codigo: 'Roteiro 03 (Ativ. 1)', curto: 'R03 · Ativ. 1', titulo: 'Calculadora de Pedidos (Atividade 1 SIGAA)', prazo: '2026-10-01', peso: 2, ativo: true, publicado: false },
-  { id: 'R04', codigo: 'Roteiro 04', curto: 'R04', titulo: 'Vitrine Comunitária & ES6 Modules', prazo: '', peso: 1, ativo: true, publicado: false },
-  { id: 'R05', codigo: 'Roteiro 05', curto: 'R05', titulo: 'Fetch API & Flask SQLite', prazo: '', peso: 2, ativo: true, publicado: false },
-  { id: 'R06', codigo: 'Roteiro 06', curto: 'R06', titulo: 'CRUD com MariaDB & Vitrine', prazo: '', peso: 2, ativo: true, publicado: false }
+  { id: 'R01', codigo: 'Roteiro 01', curto: 'R01', titulo: 'HTML5, CSS3 & Bootstrap 5', origem: 'repositorio', prazo: '', peso: 1, ativo: true, publicado: false },
+  { id: 'R02', codigo: 'Roteiro 02', curto: 'R02', titulo: 'JavaScript Interativo & DOM', origem: 'repositorio', prazo: '', peso: 1, ativo: true, publicado: false },
+  { id: 'R03', codigo: 'Roteiro 03 (Ativ. 1)', curto: 'R03 · SIGAA', titulo: 'Calculadora de Pedidos (Atividade 1 SIGAA)', origem: 'sigaa', prazo: '2026-10-01', peso: 1, ativo: true, publicado: false },
+  { id: 'R04', codigo: 'Roteiro 04', curto: 'R04', titulo: 'Vitrine Comunitária & ES6 Modules', origem: 'repositorio', prazo: '', peso: 1, ativo: true, publicado: false },
+  { id: 'R05', codigo: 'Roteiro 05', curto: 'R05', titulo: 'Fetch API & Flask SQLite', origem: 'repositorio', prazo: '', peso: 1, ativo: true, publicado: false },
+  { id: 'R06', codigo: 'Roteiro 06', curto: 'R06', titulo: 'CRUD com MariaDB & Vitrine', origem: 'repositorio', prazo: '', peso: 1, ativo: true, publicado: false }
 ];
+
+function garantirColunasEstudantes_(aba) {
+  if (!aba || aba.getLastRow() < 1) return;
+  if (aba.getLastColumn() < 7) {
+    aba.getRange(1, 7).setValue('repo_github');
+  }
+}
+
+function normalizarRoteiroAval_(r, idx) {
+  var fallback = 'R' + (idx + 1 < 10 ? '0' + (idx + 1) : String(idx + 1));
+  var id = String((r && r.id) || fallback).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || fallback;
+  var pesoRaw = r && r.peso !== undefined && r.peso !== null ? Number(String(r.peso).replace(',', '.')) : 1;
+  return {
+    id: id,
+    codigo: seguro_((r && r.codigo) || id, 80),
+    curto: seguro_((r && r.curto) || id, 30),
+    titulo: seguro_((r && r.titulo) || '', 160),
+    origem: String((r && r.origem) || (id === 'R03' ? 'sigaa' : 'repositorio')).toLowerCase() === 'sigaa' ? 'sigaa' : 'repositorio',
+    prazo: formatarDataIso_((r && r.prazo) || ''),
+    peso: isNaN(pesoRaw) ? 1 : Math.max(0, pesoRaw),
+    ativo: r ? (r.ativo !== false && String(r.ativo) !== 'false') : true,
+    publicado: r ? (r.publicado === true || String(r.publicado) === 'sim' || String(r.publicado) === 'true') : false
+  };
+}
 
 function autenticarGoogle_(idToken) {
   if (!idToken || typeof idToken !== 'string') {
@@ -1805,30 +1830,21 @@ function lerConfigAval_(ss) {
   var map = {};
   linhas.forEach(function (l) { if (l.chave) map[String(l.chave)] = String(l.valor || ''); });
 
-  var pesos = {
-    A1: map.peso_A1 !== undefined && map.peso_A1 !== '' ? Number(map.peso_A1) : PESOS_AVAL_PADRAO.A1,
-    A2: map.peso_A2 !== undefined && map.peso_A2 !== '' ? Number(map.peso_A2) : PESOS_AVAL_PADRAO.A2,
-    A3: map.peso_A3 !== undefined && map.peso_A3 !== '' ? Number(map.peso_A3) : PESOS_AVAL_PADRAO.A3,
-    A4: map.peso_A4 !== undefined && map.peso_A4 !== '' ? Number(map.peso_A4) : PESOS_AVAL_PADRAO.A4
-  };
-
-  var roteiros = ROTEIROS_AVAL_PADRAO.map(function (r) { return JSON.parse(JSON.stringify(r)); });
+  var roteiros = ROTEIROS_AVAL_PADRAO.map(function (r, idx) { return normalizarRoteiroAval_(r, idx); });
   if (map.roteiros_json) {
     try {
       var parsed = JSON.parse(map.roteiros_json);
-      if (Array.isArray(parsed) && parsed.length) roteiros = parsed;
+      if (Array.isArray(parsed) && parsed.length) {
+        roteiros = parsed.map(function (r, idx) { return normalizarRoteiroAval_(r, idx); });
+      }
     } catch (e) {}
   }
 
   var publicacao = {
-    A1: map.pub_A1 === 'sim',
-    A2: map.pub_A2 === 'sim',
-    A3: map.pub_A3 === 'sim',
-    A4: map.pub_A4 === 'sim',
     final: map.pub_final === 'sim'
   };
 
-  return { pesos: pesos, roteiros: roteiros, publicacao: publicacao };
+  return { roteiros: roteiros, publicacao: publicacao };
 }
 
 function gravarConfigAval_(ss, chave, valor) {
@@ -1860,6 +1876,7 @@ function registrarHistAval_(ss, usuario, item, alvo, anterior, novo) {
 function lerAlunosPrivados_(ss) {
   var aba = ss.getSheetByName('Estudantes');
   if (!aba || aba.getLastRow() < 2) return [];
+  garantirColunasEstudantes_(aba);
   var inativosPadrao = ['2', '6', '7', '9', '22'];
   return lerAbaComoObjetos(aba).map(function (a) {
     var id = String(a.id || '').trim();
@@ -1871,6 +1888,7 @@ function lerAlunosPrivados_(ss) {
       nome: String(a.nome || '').trim(),
       equipe: String(a.equipe || 'Sem equipe definida').trim(),
       email: String(a.email || '').toLowerCase().trim(),
+      repoGithub: String(a.repo_github || '').trim(),
       ativo: ativo
     };
   }).filter(function (a) { return a.id && a.nome; });
@@ -1934,11 +1952,9 @@ function montarPainelAvaliacaoDocente_(ss) {
   return {
     ok: true,
     avaliacao: {
-      pesos: cfg.pesos,
       roteiros: cfg.roteiros,
       publicacao: cfg.publicacao,
       entregas: lerEntregasPrivadas_(ss),
-      notas: lerNotasPrivadas_(ss),
       alunos: lerAlunosPrivados_(ss),
       historico: lerHistoricoPrivado_(ss)
     }
@@ -1973,26 +1989,37 @@ function montarMinhasAvaliacoes_(ss, usuario) {
   }
 
   var entregas = lerEntregasPrivadas_(ss);
-  var notas = lerNotasPrivadas_(ss);
   var entMap = {};
   entregas.forEach(function (e) { if (e.alunoId === aluno.id) entMap[e.roteiroId] = e; });
-  var notaMap = {};
-  notas.forEach(function (n) { if (n.alunoId === aluno.id) notaMap[n.instrumento] = n; });
 
-  var somaPesoRot = 0, somaNotaRot = 0;
-  var entregasAluno = cfg.roteiros.filter(function (r) { return r.ativo !== false; }).map(function (r) {
+  var ativos = cfg.roteiros.filter(function (r) { return r.ativo !== false; });
+  var somaPesosTotal = 0;
+  ativos.forEach(function (r) { somaPesosTotal += (Number(r.peso) || 0); });
+
+  var pesoUsado = 0, somaPonderada = 0, avaliados = 0, totalCalc = 0, faltando = [];
+  var entregasAluno = ativos.map(function (r) {
     var ent = entMap[r.id] || null;
     var notaNum = ent ? numAval_(ent.nota) : null;
-    if (notaNum !== null && Number(r.peso) > 0) {
-      somaPesoRot += Number(r.peso);
-      somaNotaRot += Number(r.peso) * notaNum;
+    var peso = Number(r.peso) || 0;
+    if (peso > 0) {
+      totalCalc++;
+      if (notaNum !== null) {
+        pesoUsado += peso;
+        somaPonderada += peso * notaNum;
+        avaliados++;
+      } else {
+        faltando.push(r.curto || r.id);
+      }
     }
     return {
       roteiroId: r.id,
       codigo: r.codigo,
+      curto: r.curto || r.id,
       titulo: r.titulo,
+      origem: r.origem || 'repositorio',
       prazo: r.prazo || '',
-      peso: r.peso,
+      peso: peso,
+      percentual: somaPesosTotal > 0 ? Math.round((peso / somaPesosTotal) * 100) : 0,
       publicado: Boolean(r.publicado),
       status: ent ? ent.status : '',
       link: ent ? ent.link : '',
@@ -2002,40 +2029,15 @@ function montarMinhasAvaliacoes_(ss, usuario) {
     };
   });
 
-  var a4Manual = notaMap.A4 ? numAval_(notaMap.A4.nota) : null;
-  var valores = {
-    A1: notaMap.A1 ? numAval_(notaMap.A1.nota) : null,
-    A2: notaMap.A2 ? numAval_(notaMap.A2.nota) : null,
-    A3: notaMap.A3 ? numAval_(notaMap.A3.nota) : null,
-    A4: a4Manual !== null ? a4Manual : (somaPesoRot > 0 ? arred1Aval_(somaNotaRot / somaPesoRot) : null)
-  };
-
-  var instrumentos = ['A1', 'A2', 'A3', 'A4'].map(function (k) {
-    var pub = Boolean(cfg.publicacao[k]);
-    return {
-      id: k,
-      peso: cfg.pesos[k],
-      publicado: pub,
-      nota: pub ? valores[k] : null,
-      observacao: pub && notaMap[k] ? notaMap[k].observacao : ''
-    };
-  });
-
   var finalObj = null;
   if (cfg.publicacao.final) {
-    var pesoUsado = 0, soma = 0, faltando = [];
-    ['A1', 'A2', 'A3', 'A4'].forEach(function (k) {
-      var pk = Number(cfg.pesos[k]) || 0;
-      if (pk <= 0) return;
-      if (valores[k] === null) { faltando.push(k); return; }
-      pesoUsado += pk;
-      soma += pk * valores[k];
-    });
-    var mf = pesoUsado > 0 ? arred1Aval_(soma / pesoUsado) : null;
+    var mf = pesoUsado > 0 ? arred1Aval_(somaPonderada / pesoUsado) : null;
     finalObj = {
       mediaFinal: mf,
       parcial: mf !== null && faltando.length > 0,
       situacao: mf === null ? 'sem_nota' : (mf >= 6 ? 'aprovado' : 'recuperacao'),
+      avaliados: avaliados,
+      totalRoteiros: totalCalc,
       faltando: faltando
     };
   }
@@ -2044,10 +2046,14 @@ function montarMinhasAvaliacoes_(ss, usuario) {
     ok: true,
     minhas: {
       vinculado: true,
-      aluno: { id: aluno.id, nome: aluno.nome, matricula: aluno.matricula, ativo: aluno.ativo },
-      pesos: cfg.pesos,
+      aluno: {
+        id: aluno.id,
+        nome: aluno.nome,
+        matricula: aluno.matricula,
+        repoGithub: aluno.repoGithub || '',
+        ativo: aluno.ativo
+      },
       entregas: entregasAluno,
-      instrumentos: instrumentos,
       finalPublicado: Boolean(cfg.publicacao.final),
       final: finalObj
     }
@@ -2164,27 +2170,22 @@ function salvarNotaInstrumentoPrivada_(ss, usuario, req) {
 
 function salvarPesosAvaliacaoPrivada_(ss, usuario, req) {
   garantirAbasAvaliacaoPrivadas_(ss);
-  var p = req.pesos || {};
-  var novo = {
-    A1: Number(String(p.A1).replace(',', '.')),
-    A2: Number(String(p.A2).replace(',', '.')),
-    A3: Number(String(p.A3).replace(',', '.')),
-    A4: Number(String(p.A4).replace(',', '.'))
-  };
-  var soma = novo.A1 + novo.A2 + novo.A3 + novo.A4;
-  if (isNaN(soma) || Math.abs(soma - 100) > 0.01) {
-    throw new Error('Os pesos A1–A4 precisam somar 100% (soma atual: ' + soma + '%).');
+  if (!Array.isArray(req.roteiros) || !req.roteiros.length) {
+    throw new Error('Informe ao menos um roteiro para salvar.');
+  }
+  var rots = req.roteiros.map(function (r, idx) { return normalizarRoteiroAval_(r, idx); });
+  var somaAtivos = 0;
+  rots.forEach(function (r) { if (r.ativo) somaAtivos += (Number(r.peso) || 0); });
+  if (somaAtivos <= 0) {
+    throw new Error('Pelo menos um roteiro ativo precisa ter peso maior que zero.');
   }
 
   var trava = LockService.getScriptLock();
   trava.waitLock(20000);
   try {
-    var antes = lerConfigAval_(ss).pesos;
-    ['A1', 'A2', 'A3', 'A4'].forEach(function (k) { gravarConfigAval_(ss, 'peso_' + k, novo[k]); });
-    if (Array.isArray(req.roteiros) && req.roteiros.length) {
-      gravarConfigAval_(ss, 'roteiros_json', JSON.stringify(req.roteiros));
-    }
-    registrarHistAval_(ss, usuario, 'Pesos & Roteiros', 'Configuração', JSON.stringify(antes), JSON.stringify(novo));
+    var antes = lerConfigAval_(ss).roteiros.length + ' roteiros';
+    gravarConfigAval_(ss, 'roteiros_json', JSON.stringify(rots));
+    registrarHistAval_(ss, usuario, 'Roteiros & Pesos', 'Configuração', antes, rots.length + ' roteiros (soma ativos: ' + somaAtivos + ')');
     return montarPainelAvaliacaoDocente_(ss);
   } finally {
     trava.releaseLock();
@@ -2202,13 +2203,16 @@ function publicarAvaliacoesPrivada_(ss, usuario, req) {
   try {
     if (tipo === 'final') {
       gravarConfigAval_(ss, 'pub_final', publicar ? 'sim' : 'nao');
-    } else if (tipo === 'instrumento' && ['A1', 'A2', 'A3', 'A4'].indexOf(alvo) >= 0) {
-      gravarConfigAval_(ss, 'pub_' + alvo, publicar ? 'sim' : 'nao');
     } else if (tipo === 'roteiro') {
       var cfg = lerConfigAval_(ss);
+      var encontrou = false;
       cfg.roteiros.forEach(function (r) {
-        if (r.id === alvo) r.publicado = publicar;
+        if (r.id === alvo) {
+          r.publicado = publicar;
+          encontrou = true;
+        }
       });
+      if (!encontrou) throw new Error('Roteiro não encontrado: ' + alvo);
       gravarConfigAval_(ss, 'roteiros_json', JSON.stringify(cfg.roteiros));
     } else {
       throw new Error('Alvo de publicação inválido.');
@@ -2225,6 +2229,7 @@ function salvarAlunosAvaliacaoPrivada_(ss, usuario, req) {
   if (!lista.length) throw new Error('Nenhum estudante informado.');
   var aba = ss.getSheetByName('Estudantes');
   if (!aba) throw new Error('Aba Estudantes não encontrada.');
+  garantirColunasEstudantes_(aba);
 
   var trava = LockService.getScriptLock();
   trava.waitLock(20000);
@@ -2232,13 +2237,25 @@ function salvarAlunosAvaliacaoPrivada_(ss, usuario, req) {
     var dados = aba.getDataRange().getValues();
     lista.forEach(function (item) {
       var idAlvo = String(item.id || '').trim();
+      var repo = item.repoGithub !== undefined ? seguro_(item.repoGithub || '', 500) : undefined;
+      if (repo && !/^https?:\/\/[^\s<>"']+$/i.test(repo)) {
+        throw new Error('URL de repositório inválida para estudante #' + idAlvo + '. Use https://...');
+      }
       for (var i = 1; i < dados.length; i++) {
         if (String(dados[i][0]).trim() === idAlvo) {
           if (item.nome) aba.getRange(i + 1, 3).setValue(seguro_(item.nome, 120));
           if (item.equipe) aba.getRange(i + 1, 4).setValue(seguro_(item.equipe, 120));
           if (item.email !== undefined) aba.getRange(i + 1, 5).setValue(String(item.email || '').toLowerCase().trim());
-          aba.getRange(i + 1, 6).setValue(item.ativo === false ? 'false' : 'true');
-          registrarHistAval_(ss, usuario, 'Estudante', item.nome || ('#' + idAlvo), String(dados[i][5]), item.ativo === false ? 'false' : 'true');
+          if (item.ativo !== undefined) aba.getRange(i + 1, 6).setValue(item.ativo === false ? 'false' : 'true');
+          if (repo !== undefined) aba.getRange(i + 1, 7).setValue(repo);
+          registrarHistAval_(
+            ss,
+            usuario,
+            'Estudante / Repositório',
+            item.nome || ('#' + idAlvo),
+            String(dados[i][5] || '') + (dados[i][6] ? ' · ' + dados[i][6] : ''),
+            (item.ativo === false ? 'false' : 'true') + (repo ? ' · ' + repo : '')
+          );
           break;
         }
       }

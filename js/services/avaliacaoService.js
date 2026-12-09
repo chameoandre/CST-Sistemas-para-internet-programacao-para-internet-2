@@ -1,15 +1,18 @@
 /**
  * Serviço do Sistema Avaliativo (Padrão PI-II adaptado para ProgWeb 2).
  *
- * - Fonte de verdade na planilha Google privada via Apps Script autenticado (idToken).
- * - Nunca inventa notas: instrumentos sem lançamento permanecem nulos e sinalizam média "parcial".
+ * Modelo avaliativo:
+ * - 100% baseado nos roteiros implementados, entrega oficial do SIGAA (Roteiro 03 / Ativ. 1)
+ *   e novos roteiros acompanhados pelo repositório GitHub de cada estudante (sem Prova Teórica).
+ * - Pesos iguais (= 1) por padrão, totalmente editáveis por roteiro no painel docente.
+ * - Nunca inventa notas: roteiros sem lançamento ficam fora do denominador e marcam média "parcial".
  * - Estudantes marcados como ativo: false não entram no cálculo nem na exportação do SIGAA.
- * - Fallback local em memória/sessionStorage apenas para pré-visualização docente enquanto
- *   o Apps Script não for reimplantado; nenhum dado privado é gravado em arquivos do repositório.
+ * - Privacidade: notas, observações, entregas e repositórios GitHub ficam apenas na planilha
+ *   Google privada via Apps Script autenticado (idToken) — nunca em arquivos do repositório.
  */
 
 import {
-  PESOS_INSTRUMENTOS_PADRAO,
+  ORIGENS_ROTEIRO,
   ROTEIROS_ENTREGA_PADRAO,
   PUBLICACAO_PADRAO,
   STATUS_ENTREGA_MAP
@@ -18,7 +21,7 @@ import { ESTUDANTES_PADRAO, IDS_ESTUDANTES_INATIVOS_SIGAA } from "../config/cons
 import { chamarApiAutenticada } from "./apiService.js";
 import { obterIdTokenGoogle, removerAcentos } from "./authService.js";
 
-const SESSION_PREVIEW_KEY = 'progweb2_avaliacao_preview_docente_v1';
+const SESSION_PREVIEW_KEY = 'progweb2_avaliacao_preview_docente_v2';
 
 function clonar(v) {
   return JSON.parse(JSON.stringify(v));
@@ -62,6 +65,42 @@ export function normalizarStatusEntrega(status) {
   return '';
 }
 
+export function normalizarOrigemRoteiro(origem) {
+  const s = String(origem || '').trim().toLowerCase();
+  return s === 'sigaa' ? 'sigaa' : 'repositorio';
+}
+
+export function normalizarRoteiro(r, idx = 0) {
+  const fallbackId = 'R' + String(idx + 1).padStart(2, '0');
+  const id = String((r && r.id) || fallbackId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || fallbackId;
+  const pesoRaw = r && r.peso !== undefined && r.peso !== null
+    ? Number(String(r.peso).replace(',', '.'))
+    : 1;
+  return {
+    id,
+    codigo: String((r && r.codigo) || id).trim(),
+    curto: String((r && r.curto) || id).trim(),
+    titulo: String((r && r.titulo) || '').trim(),
+    origem: normalizarOrigemRoteiro(r && r.origem ? r.origem : (id === 'R03' ? 'sigaa' : 'repositorio')),
+    prazo: String((r && r.prazo) || '').trim(),
+    peso: Number.isNaN(pesoRaw) ? 1 : Math.max(0, pesoRaw),
+    ativo: r ? (r.ativo !== false && String(r.ativo) !== 'false') : true,
+    publicado: r ? (r.publicado === true || String(r.publicado) === 'sim' || String(r.publicado) === 'true') : false
+  };
+}
+
+export function gerarProximoIdRoteiro(roteiros = []) {
+  let maior = 0;
+  (roteiros || []).forEach(r => {
+    const m = /^R(\d+)$/i.exec(String(r && r.id || '').trim());
+    if (m) {
+      const num = Number(m[1]);
+      if (num > maior) maior = num;
+    }
+  });
+  return 'R' + String(maior + 1).padStart(2, '0');
+}
+
 export function criarEstadoInicial(alunosBase = null) {
   const base = Array.isArray(alunosBase) && alunosBase.length
     ? alunosBase
@@ -73,6 +112,7 @@ export function criarEstadoInicial(alunosBase = null) {
     nome: String(a.nome || ''),
     equipe: String(a.equipe || 'Sem equipe definida'),
     email: String(a.email || '').toLowerCase().trim(),
+    repoGithub: String(a.repoGithub || '').trim(),
     ativo: a.ativo === undefined
       ? !IDS_ESTUDANTES_INATIVOS_SIGAA.includes(String(a.id))
       : Boolean(a.ativo)
@@ -82,11 +122,9 @@ export function criarEstadoInicial(alunosBase = null) {
     conectadoNuvem: false,
     fonte: 'local',
     avisoConexao: '',
-    pesos: { ...PESOS_INSTRUMENTOS_PADRAO },
     roteiros: clonar(ROTEIROS_ENTREGA_PADRAO),
     publicacao: { ...PUBLICACAO_PADRAO },
     entregas: {},   // chave `${roteiroId}|${alunoId}`
-    notas: {},      // chave `${instrumento}|${alunoId}`
     alunos,
     historico: []
   };
@@ -112,12 +150,22 @@ function carregarPreviewSession(alunosBase) {
     const base = criarEstadoInicial(alunosBase);
     return {
       ...base,
-      pesos: { ...base.pesos, ...(parsed.pesos || {}) },
-      roteiros: Array.isArray(parsed.roteiros) && parsed.roteiros.length ? parsed.roteiros : base.roteiros,
+      roteiros: Array.isArray(parsed.roteiros) && parsed.roteiros.length
+        ? parsed.roteiros.map((r, i) => normalizarRoteiro(r, i))
+        : base.roteiros,
       publicacao: { ...base.publicacao, ...(parsed.publicacao || {}) },
       entregas: parsed.entregas && typeof parsed.entregas === 'object' ? parsed.entregas : {},
-      notas: parsed.notas && typeof parsed.notas === 'object' ? parsed.notas : {},
-      alunos: Array.isArray(parsed.alunos) && parsed.alunos.length ? parsed.alunos : base.alunos,
+      alunos: Array.isArray(parsed.alunos) && parsed.alunos.length
+        ? parsed.alunos.map(a => ({
+            id: String(a.id),
+            matricula: String(a.matricula || ''),
+            nome: String(a.nome || ''),
+            equipe: String(a.equipe || 'Sem equipe definida'),
+            email: String(a.email || '').toLowerCase().trim(),
+            repoGithub: String(a.repoGithub || '').trim(),
+            ativo: a.ativo !== false
+          }))
+        : base.alunos,
       historico: Array.isArray(parsed.historico) ? parsed.historico : []
     };
   } catch (_) {
@@ -128,11 +176,9 @@ function carregarPreviewSession(alunosBase) {
 function salvarPreviewSession(estado) {
   try {
     sessionStorage.setItem(SESSION_PREVIEW_KEY, JSON.stringify({
-      pesos: estado.pesos,
       roteiros: estado.roteiros,
       publicacao: estado.publicacao,
       entregas: estado.entregas,
-      notas: estado.notas,
       alunos: estado.alunos,
       historico: estado.historico
     }));
@@ -164,24 +210,6 @@ function mesclarEstadoServidor(payload, alunosBase) {
     Object.assign(entregasMap, srv.entregas);
   }
 
-  const notasMap = {};
-  if (Array.isArray(srv.notas)) {
-    srv.notas.forEach(n => {
-      if (!n || !n.instrumento || !n.alunoId) return;
-      notasMap[`${n.instrumento}|${n.alunoId}`] = {
-        instrumento: String(n.instrumento),
-        alunoId: String(n.alunoId),
-        nota: parseNota(n.nota),
-        observacao: String(n.observacao || '').trim(),
-        dimensoes: n.dimensoes && typeof n.dimensoes === 'object' ? n.dimensoes : null,
-        atualizadoEm: String(n.atualizadoEm || ''),
-        docente: String(n.docente || '')
-      };
-    });
-  } else if (srv.notas && typeof srv.notas === 'object') {
-    Object.assign(notasMap, srv.notas);
-  }
-
   const alunosSrv = Array.isArray(srv.alunos) && srv.alunos.length
     ? srv.alunos.map(a => ({
         id: String(a.id),
@@ -189,75 +217,70 @@ function mesclarEstadoServidor(payload, alunosBase) {
         nome: String(a.nome || ''),
         equipe: String(a.equipe || 'Sem equipe definida'),
         email: String(a.email || '').toLowerCase().trim(),
+        repoGithub: String(a.repoGithub || '').trim(),
         ativo: String(a.ativo) !== 'false' && a.ativo !== false
       }))
     : base.alunos;
 
-  const srvPesos = srv.pesos || {};
   const srvPub = srv.publicacao || {};
   return {
     conectadoNuvem: true,
     fonte: 'nuvem',
     avisoConexao: '',
-    pesos: {
-      A1: Number(srvPesos.A1 !== undefined ? srvPesos.A1 : base.pesos.A1),
-      A2: Number(srvPesos.A2 !== undefined ? srvPesos.A2 : base.pesos.A2),
-      A3: Number(srvPesos.A3 !== undefined ? srvPesos.A3 : base.pesos.A3),
-      A4: Number(srvPesos.A4 !== undefined ? srvPesos.A4 : base.pesos.A4)
-    },
     roteiros: Array.isArray(srv.roteiros) && srv.roteiros.length
-      ? srv.roteiros.map(r => ({
-          id: String(r.id),
-          codigo: String(r.codigo || r.id),
-          curto: String(r.curto || r.id),
-          titulo: String(r.titulo || ''),
-          prazo: String(r.prazo || ''),
-          peso: Number(r.peso) || 0,
-          ativo: r.ativo !== false && String(r.ativo) !== 'false',
-          publicado: r.publicado === true || String(r.publicado) === 'sim' || String(r.publicado) === 'true'
-        }))
+      ? srv.roteiros.map((r, i) => normalizarRoteiro(r, i))
       : base.roteiros,
     publicacao: {
-      A1: Boolean(srvPub.A1),
-      A2: Boolean(srvPub.A2),
-      A3: Boolean(srvPub.A3),
-      A4: Boolean(srvPub.A4),
       final: Boolean(srvPub.final)
     },
     entregas: entregasMap,
-    notas: notasMap,
     alunos: alunosSrv,
     historico: Array.isArray(srv.historico) ? srv.historico : []
   };
 }
 
 // ============================================================================
-// MOTOR DE CÁLCULO (SEM INVENTAR NOTAS)
+// MOTOR DE CÁLCULO (100% ROTEIROS & ENTREGAS — SEM INVENTAR NOTAS)
 // ============================================================================
 
-export function calcularA4Estudante(alunoId, state = estadoDocente) {
-  const id = String(alunoId);
-  const manual = state.notas[`A4|${id}`];
-  const ativos = (state.roteiros || []).filter(r => r.ativo && Number(r.peso) > 0);
+export function obterRoteirosAtivos(state = estadoDocente) {
+  return (state.roteiros || []).filter(r => r.ativo !== false);
+}
 
-  let somaPeso = 0;
-  let somaNota = 0;
+export function obterRoteirosNoCalculo(state = estadoDocente) {
+  return (state.roteiros || []).filter(r => r.ativo !== false && Number(r.peso) > 0);
+}
+
+export function calcularFechamentoEstudante(aluno, state = estadoDocente) {
+  const id = String(aluno.id);
+  const roteirosCalc = obterRoteirosNoCalculo(state);
+
+  let pesoTotal = 0;
+  let pesoUsado = 0;
+  let somaPonderada = 0;
   let avaliados = 0;
   let entregues = 0;
   let pendentesConf = 0;
   let naoEntregues = 0;
+  const faltando = [];
   const porRoteiro = {};
 
-  ativos.forEach(r => {
+  roteirosCalc.forEach(r => {
+    const peso = Number(r.peso) || 0;
+    pesoTotal += peso;
     const ent = state.entregas[`${r.id}|${id}`] || null;
     const nota = ent ? parseNota(ent.nota) : null;
     const status = ent ? normalizarStatusEntrega(ent.status) : '';
+
     if (status === 'entregue') entregues++;
     else if (status === 'pendente_conferencia') pendentesConf++;
     else if (status === 'nao_entregue') naoEntregues++;
 
     porRoteiro[r.id] = {
       roteiroId: r.id,
+      codigo: r.codigo,
+      curto: r.curto,
+      peso,
       nota,
       status,
       link: ent ? ent.link : '',
@@ -266,68 +289,16 @@ export function calcularA4Estudante(alunoId, state = estadoDocente) {
     };
 
     if (nota !== null) {
-      somaPeso += Number(r.peso);
-      somaNota += Number(r.peso) * nota;
+      pesoUsado += peso;
+      somaPonderada += peso * nota;
       avaliados++;
+    } else {
+      faltando.push(r.curto || r.id);
     }
-  });
-
-  if (manual && parseNota(manual.nota) !== null) {
-    return {
-      nota: arredondar1(parseNota(manual.nota)),
-      origem: 'manual',
-      observacao: manual.observacao || '',
-      avaliados,
-      total: ativos.length,
-      entregues,
-      pendentesConf,
-      naoEntregues,
-      porRoteiro
-    };
-  }
-
-  return {
-    nota: somaPeso > 0 ? arredondar1(somaNota / somaPeso) : null,
-    origem: 'roteiros',
-    observacao: manual ? (manual.observacao || '') : '',
-    avaliados,
-    total: ativos.length,
-    entregues,
-    pendentesConf,
-    naoEntregues,
-    porRoteiro
-  };
-}
-
-export function calcularFechamentoEstudante(aluno, state = estadoDocente) {
-  const id = String(aluno.id);
-  const nA1 = state.notas[`A1|${id}`] ? parseNota(state.notas[`A1|${id}`].nota) : null;
-  const nA2 = state.notas[`A2|${id}`] ? parseNota(state.notas[`A2|${id}`].nota) : null;
-  const nA3 = state.notas[`A3|${id}`] ? parseNota(state.notas[`A3|${id}`].nota) : null;
-  const a4Info = calcularA4Estudante(id, state);
-  const nA4 = a4Info.nota;
-
-  const valores = { A1: nA1, A2: nA2, A3: nA3, A4: nA4 };
-  const pesos = state.pesos || PESOS_INSTRUMENTOS_PADRAO;
-
-  let pesoUsado = 0;
-  let somaPonderada = 0;
-  const faltando = [];
-
-  ['A1', 'A2', 'A3', 'A4'].forEach(k => {
-    const p = Number(pesos[k]) || 0;
-    if (p <= 0) return;
-    if (valores[k] === null) {
-      faltando.push(k);
-      return;
-    }
-    pesoUsado += p;
-    somaPonderada += p * valores[k];
   });
 
   const mediaFinal = pesoUsado > 0 ? arredondar1(somaPonderada / pesoUsado) : null;
-  const a4Incompleta = a4Info.origem === 'roteiros' && a4Info.total > 0 && a4Info.avaliados < a4Info.total;
-  const parcial = mediaFinal !== null && (faltando.length > 0 || a4Incompleta);
+  const parcial = mediaFinal !== null && faltando.length > 0;
 
   let situacao = 'sem_nota';
   if (mediaFinal !== null) {
@@ -340,12 +311,15 @@ export function calcularFechamentoEstudante(aluno, state = estadoDocente) {
     nome: aluno.nome,
     email: aluno.email || '',
     equipe: aluno.equipe || 'Sem equipe definida',
+    repoGithub: aluno.repoGithub || '',
     ativo: aluno.ativo !== false,
-    A1: nA1,
-    A2: nA2,
-    A3: nA3,
-    A4: nA4,
-    a4Info,
+    porRoteiro,
+    avaliados,
+    totalRoteiros: roteirosCalc.length,
+    entregues,
+    pendentesConf,
+    naoEntregues,
+    pesoTotal,
     pesoUsado,
     mediaFinal,
     parcial,
@@ -356,6 +330,7 @@ export function calcularFechamentoEstudante(aluno, state = estadoDocente) {
 
 export function calcularFechamentoTurma(state = estadoDocente) {
   const ativos = (state.alunos || []).filter(a => a.ativo !== false);
+  const roteirosCalc = obterRoteirosNoCalculo(state);
   const linhas = ativos
     .slice()
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
@@ -366,14 +341,17 @@ export function calcularFechamentoTurma(state = estadoDocente) {
   const recuperacao = comMedia.filter(l => l.mediaFinal < 6.0).length;
   const parciais = comMedia.filter(l => l.parcial).length;
   const semNota = linhas.length - comMedia.length;
+  const comRepo = ativos.filter(a => Boolean(urlSeguraEntrega(a.repoGithub))).length;
   const mediaGeral = comMedia.length
     ? Math.round(((comMedia.reduce((t, l) => t + l.mediaFinal, 0) / comMedia.length) + 1e-9) * 100) / 100
     : null;
 
   return {
     linhas,
+    roteirosCalc,
     totalAtivos: ativos.length,
     totalInativos: (state.alunos || []).length - ativos.length,
+    comRepo,
     comMedia: comMedia.length,
     aprovados,
     recuperacao,
@@ -385,14 +363,11 @@ export function calcularFechamentoTurma(state = estadoDocente) {
 
 export function gerarTSVSigaa(state = estadoDocente) {
   const res = calcularFechamentoTurma(state);
-  const p = state.pesos || PESOS_INSTRUMENTOS_PADRAO;
+  const rots = res.roteirosCalc;
   const cab = [
     'Matrícula',
     'Estudante',
-    `A1 (${p.A1}%)`,
-    `A2 (${p.A2}%)`,
-    `A3 (${p.A3}%)`,
-    `A4 (${p.A4}%)`,
+    ...rots.map(r => `${r.curto} (p.${r.peso})`),
     'Média Final',
     'Situação'
   ].join('\t');
@@ -404,10 +379,7 @@ export function gerarTSVSigaa(state = estadoDocente) {
     return [
       l.matricula,
       l.nome,
-      formatarNota(l.A1),
-      formatarNota(l.A2),
-      formatarNota(l.A3),
-      formatarNota(l.A4),
+      ...rots.map(r => formatarNota(l.porRoteiro[r.id] ? l.porRoteiro[r.id].nota : null)),
       formatarNota(l.mediaFinal),
       sitTxt
     ].join('\t');
@@ -478,7 +450,6 @@ export async function carregarMinhasAvaliacoes(usuarioAtual = null) {
       };
       return estadoAluno;
     } catch (err) {
-      // Fallback apenas para teste local da visão do estudante quando Apps Script ainda não foi reimplantado
       const prev = carregarPreviewSession();
       if (prev && usuarioAtual && (usuarioAtual.alunoId || usuarioAtual.email)) {
         estadoAluno = montarVisaoAlunoLocal(prev, usuarioAtual, err.message);
@@ -512,34 +483,27 @@ function montarVisaoAlunoLocal(state, usuarioAtual, aviso) {
   if (!aluno) return { conectadoNuvem: false, vinculado: false, aviso };
 
   const calc = calcularFechamentoEstudante(aluno, state);
-  const entregasAluno = (state.roteiros || [])
-    .filter(r => r.ativo)
-    .map(r => {
-      const ent = state.entregas[`${r.id}|${aluno.id}`] || null;
-      return {
-        roteiroId: r.id,
-        codigo: r.codigo,
-        titulo: r.titulo,
-        prazo: r.prazo,
-        peso: r.peso,
-        publicado: Boolean(r.publicado),
-        status: ent ? ent.status : '',
-        link: ent ? ent.link : '',
-        data: ent ? ent.data : '',
-        observacao: r.publicado && ent ? ent.observacao : '',
-        nota: r.publicado && ent ? ent.nota : null
-      };
-    });
+  const rotsAtivos = obterRoteirosAtivos(state);
+  const somaPesos = rotsAtivos.reduce((t, r) => t + (Number(r.peso) || 0), 0);
 
-  const instrumentos = ['A1', 'A2', 'A3', 'A4'].map(k => {
-    const pub = Boolean(state.publicacao[k]);
-    const reg = state.notas[`${k}|${aluno.id}`] || null;
+  const entregasAluno = rotsAtivos.map(r => {
+    const ent = state.entregas[`${r.id}|${aluno.id}`] || null;
+    const peso = Number(r.peso) || 0;
     return {
-      id: k,
-      peso: state.pesos[k],
-      publicado: pub,
-      nota: pub ? calc[k] : null,
-      observacao: pub && reg ? reg.observacao : ''
+      roteiroId: r.id,
+      codigo: r.codigo,
+      curto: r.curto,
+      titulo: r.titulo,
+      origem: r.origem || 'repositorio',
+      prazo: r.prazo,
+      peso,
+      percentual: somaPesos > 0 ? Math.round((peso / somaPesos) * 100) : 0,
+      publicado: Boolean(r.publicado),
+      status: ent ? ent.status : '',
+      link: ent ? ent.link : '',
+      data: ent ? ent.data : '',
+      observacao: r.publicado && ent ? ent.observacao : '',
+      nota: r.publicado && ent ? ent.nota : null
     };
   });
 
@@ -547,15 +511,21 @@ function montarVisaoAlunoLocal(state, usuarioAtual, aviso) {
     conectadoNuvem: false,
     aviso,
     vinculado: true,
-    aluno: { id: aluno.id, nome: aluno.nome, matricula: aluno.matricula, ativo: aluno.ativo },
-    pesos: state.pesos,
+    aluno: {
+      id: aluno.id,
+      nome: aluno.nome,
+      matricula: aluno.matricula,
+      repoGithub: aluno.repoGithub || '',
+      ativo: aluno.ativo
+    },
     entregas: entregasAluno,
-    instrumentos,
-    finalPublicado: Boolean(state.publicacao.final),
-    final: state.publicacao.final ? {
+    finalPublicado: Boolean(state.publicacao && state.publicacao.final),
+    final: state.publicacao && state.publicacao.final ? {
       mediaFinal: calc.mediaFinal,
       parcial: calc.parcial,
       situacao: calc.situacao,
+      avaliados: calc.avaliados,
+      totalRoteiros: calc.totalRoteiros,
       faltando: calc.faltando
     } : null
   };
@@ -657,95 +627,84 @@ export async function importarEntregasLote(roteiroId, itens) {
   return { estado: estadoDocente, total: normalizados.length };
 }
 
-export async function salvarNotaInstrumento(dados) {
-  const alunoId = String(dados.alunoId || '');
-  const instrumento = String(dados.instrumento || '').toUpperCase();
-  if (!['A1', 'A2', 'A3', 'A4'].includes(instrumento)) {
-    throw new Error('Instrumento inválido.');
+export async function salvarRoteirosAvaliacao(roteiros) {
+  if (!Array.isArray(roteiros) || !roteiros.length) {
+    throw new Error('Mantenha pelo menos um roteiro cadastrado.');
   }
 
-  const notaStr = dados.nota === '' || dados.nota === null || dados.nota === undefined ? '' : String(dados.nota).trim();
-  const notaNum = parseNota(notaStr);
-  if (notaStr !== '' && notaNum === null) {
-    throw new Error('Nota inválida. Use um valor entre 0,0 e 10,0.');
-  }
+  const vistos = new Set();
+  const rots = roteiros.map((r, i) => {
+    const norm = normalizarRoteiro(r, i);
+    if (vistos.has(norm.id)) {
+      throw new Error(`Código interno duplicado: ${norm.id}.`);
+    }
+    vistos.add(norm.id);
+    return norm;
+  });
 
-  const payload = {
-    alunoId,
-    instrumento,
-    nota: notaStr,
-    observacao: String(dados.observacao || '').trim(),
-    dimensoes: dados.dimensoes || null
-  };
+  const somaAtivos = rots.filter(r => r.ativo).reduce((t, r) => t + (Number(r.peso) || 0), 0);
+  if (somaAtivos <= 0) {
+    throw new Error('Pelo menos um roteiro ativo precisa ter peso maior que zero.');
+  }
 
   if (obterIdTokenGoogle() && estadoDocente.conectadoNuvem) {
-    const resp = await chamarApiAutenticada('salvar_nota_instrumento', payload);
+    const resp = await chamarApiAutenticada('salvar_pesos_avaliacao', { roteiros: rots });
     estadoDocente = mesclarEstadoServidor(resp, estadoDocente.alunos);
     salvarPreviewSession(estadoDocente);
     return estadoDocente;
   }
 
-  const chave = `${instrumento}|${alunoId}`;
-  const ant = estadoDocente.notas[chave];
-  estadoDocente.notas[chave] = {
-    instrumento,
-    alunoId,
-    nota: notaNum,
-    observacao: payload.observacao,
-    dimensoes: payload.dimensoes,
-    atualizadoEm: new Date().toISOString(),
-    docente: 'Docente'
-  };
-  const al = estadoDocente.alunos.find(a => a.id === alunoId);
-  registrarHistoricoLocal(
-    `Nota ${instrumento}`,
-    al ? al.nome : alunoId,
-    ant ? formatarNota(ant.nota) : '—',
-    formatarNota(notaNum)
-  );
+  const antes = `${estadoDocente.roteiros.length} roteiros`;
+  estadoDocente.roteiros = rots;
+  registrarHistoricoLocal('Roteiros & Pesos', 'Configuração', antes, `${rots.filter(r => r.ativo).length} ativos (soma pesos: ${somaAtivos})`);
   salvarPreviewSession(estadoDocente);
   return estadoDocente;
 }
 
-export async function salvarPesosAvaliacao({ pesos, roteiros }) {
-  const p = {
-    A1: Number(String(pesos.A1 !== undefined && pesos.A1 !== null ? pesos.A1 : 0).replace(',', '.')),
-    A2: Number(String(pesos.A2 !== undefined && pesos.A2 !== null ? pesos.A2 : 0).replace(',', '.')),
-    A3: Number(String(pesos.A3 !== undefined && pesos.A3 !== null ? pesos.A3 : 0).replace(',', '.')),
-    A4: Number(String(pesos.A4 !== undefined && pesos.A4 !== null ? pesos.A4 : 0).replace(',', '.'))
-  };
-  const soma = p.A1 + p.A2 + p.A3 + p.A4;
-  if (Object.values(p).some(v => Number.isNaN(v) || v < 0 || v > 100)) {
-    throw new Error('Todos os pesos devem estar entre 0 e 100.');
-  }
-  if (Math.abs(soma - 100) > 0.01) {
-    throw new Error(`Os pesos de A1, A2, A3 e A4 precisam somar 100%. Soma atual: ${soma}%.`);
-  }
+export async function salvarPesosAvaliacao(arg) {
+  const lista = Array.isArray(arg) ? arg : (arg && arg.roteiros);
+  return salvarRoteirosAvaliacao(lista || estadoDocente.roteiros);
+}
 
-  const rots = (roteiros || estadoDocente.roteiros).map(r => ({
-    id: String(r.id),
-    codigo: String(r.codigo || r.id),
-    curto: String(r.curto || r.id),
-    titulo: String(r.titulo || ''),
-    prazo: String(r.prazo || ''),
-    peso: Math.max(0, Number(String(r.peso !== undefined && r.peso !== null ? r.peso : 0).replace(',', '.')) || 0),
-    ativo: Boolean(r.ativo),
-    publicado: Boolean(r.publicado)
-  }));
-
-  if (obterIdTokenGoogle() && estadoDocente.conectadoNuvem) {
-    const resp = await chamarApiAutenticada('salvar_pesos_avaliacao', { pesos: p, roteiros: rots });
-    estadoDocente = mesclarEstadoServidor(resp, estadoDocente.alunos);
-    salvarPreviewSession(estadoDocente);
-    return estadoDocente;
+export async function adicionarNovoRoteiro(dados) {
+  const id = String((dados && dados.id) || gerarProximoIdRoteiro(estadoDocente.roteiros))
+    .trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+  if (!id) throw new Error('Informe um identificador válido (ex.: R07).');
+  if (estadoDocente.roteiros.some(r => r.id === id)) {
+    throw new Error(`Já existe um roteiro com o código ${id}.`);
   }
+  const titulo = String((dados && dados.titulo) || '').trim();
+  if (!titulo) throw new Error('Informe o título do novo roteiro.');
 
-  const antes = JSON.stringify(estadoDocente.pesos);
-  estadoDocente.pesos = p;
-  estadoDocente.roteiros = rots;
-  registrarHistoricoLocal('Pesos & Roteiros', 'Configuração', antes, JSON.stringify(p));
-  salvarPreviewSession(estadoDocente);
-  return estadoDocente;
+  const numMatch = /^R(\d+)$/.exec(id);
+  const codigoPadrao = numMatch ? `Roteiro ${numMatch[1]}` : id;
+  const novo = normalizarRoteiro({
+    id,
+    codigo: String((dados && dados.codigo) || codigoPadrao).trim(),
+    curto: String((dados && dados.curto) || id).trim(),
+    titulo,
+    origem: dados && dados.origem ? dados.origem : 'repositorio',
+    prazo: String((dados && dados.prazo) || '').trim(),
+    peso: dados && dados.peso !== undefined && dados.peso !== '' ? dados.peso : 1,
+    ativo: true,
+    publicado: false
+  }, estadoDocente.roteiros.length);
+
+  const atualizada = [...estadoDocente.roteiros, novo];
+  return salvarRoteirosAvaliacao(atualizada);
+}
+
+export async function removerRoteiroCustomizado(roteiroId) {
+  const id = String(roteiroId || '').trim();
+  const temEntregas = Object.values(estadoDocente.entregas || {}).some(e => e && e.roteiroId === id && (e.status || e.link || e.nota !== null));
+  if (temEntregas) {
+    throw new Error('Este roteiro já possui entregas ou notas lançadas. Desmarque "Ativo" para retirá-lo do cálculo sem perder o histórico.');
+  }
+  const restante = estadoDocente.roteiros.filter(r => r.id !== id);
+  if (!restante.length) {
+    throw new Error('Não é possível remover o último roteiro.');
+  }
+  return salvarRoteirosAvaliacao(restante);
 }
 
 export async function publicarAvaliacoes({ tipo, alvo, publicar }) {
@@ -759,8 +718,6 @@ export async function publicarAvaliacoes({ tipo, alvo, publicar }) {
 
   if (tipo === 'final') {
     estadoDocente.publicacao.final = pub;
-  } else if (tipo === 'instrumento' && ['A1', 'A2', 'A3', 'A4'].includes(alvo)) {
-    estadoDocente.publicacao[alvo] = pub;
   } else if (tipo === 'roteiro') {
     const r = estadoDocente.roteiros.find(x => x.id === alvo);
     if (r) r.publicado = pub;
@@ -770,24 +727,74 @@ export async function publicarAvaliacoes({ tipo, alvo, publicar }) {
   return estadoDocente;
 }
 
-export async function salvarStatusAlunoAvaliacao(alunoAtualizado) {
+export async function salvarDadosAlunoAvaliacao(alunoAtualizado) {
+  const repo = String(alunoAtualizado.repoGithub !== undefined ? alunoAtualizado.repoGithub : '').trim();
+  if (repo && !urlSeguraEntrega(repo)) {
+    throw new Error('Informe a URL completa do repositório GitHub começando com https:// (ou deixe vazio).');
+  }
+
+  const atualizado = {
+    ...alunoAtualizado,
+    id: String(alunoAtualizado.id),
+    repoGithub: repo,
+    ativo: Boolean(alunoAtualizado.ativo)
+  };
+
   const lista = estadoDocente.alunos.map(a =>
-    a.id === String(alunoAtualizado.id)
-      ? { ...a, ...alunoAtualizado, id: String(a.id), ativo: Boolean(alunoAtualizado.ativo) }
-      : a
+    a.id === atualizado.id ? { ...a, ...atualizado } : a
   );
 
   if (obterIdTokenGoogle() && estadoDocente.conectadoNuvem) {
-    const resp = await chamarApiAutenticada('salvar_alunos_avaliacao', { alunos: [alunoAtualizado] });
+    const resp = await chamarApiAutenticada('salvar_alunos_avaliacao', { alunos: [atualizado] });
     estadoDocente = mesclarEstadoServidor(resp, lista);
     salvarPreviewSession(estadoDocente);
     return estadoDocente;
   }
 
   estadoDocente.alunos = lista;
-  registrarHistoricoLocal('Estudante', alunoAtualizado.nome || alunoAtualizado.id, '', alunoAtualizado.ativo ? 'ativo' : 'inativo');
+  registrarHistoricoLocal(
+    'Estudante / Repositório',
+    atualizado.nome || atualizado.id,
+    '',
+    `${atualizado.ativo ? 'ativo' : 'inativo'}${atualizado.repoGithub ? ' · ' + atualizado.repoGithub : ''}`
+  );
   salvarPreviewSession(estadoDocente);
   return estadoDocente;
+}
+
+export const salvarStatusAlunoAvaliacao = salvarDadosAlunoAvaliacao;
+
+export async function importarRepositoriosLote(itens) {
+  if (!Array.isArray(itens) || !itens.length) {
+    throw new Error('Nenhum repositório válido encontrado para importar.');
+  }
+  const updates = itens.map(it => {
+    const al = estadoDocente.alunos.find(a => a.id === String(it.alunoId));
+    const repo = String(it.repoGithub || '').trim();
+    if (repo && !urlSeguraEntrega(repo)) {
+      throw new Error(`URL inválida para ${al ? al.nome : it.alunoId}: use https://...`);
+    }
+    return {
+      ...(al || { id: String(it.alunoId), ativo: true }),
+      id: String(it.alunoId),
+      repoGithub: repo
+    };
+  });
+
+  const mapa = new Map(updates.map(u => [u.id, u]));
+  const lista = estadoDocente.alunos.map(a => mapa.has(a.id) ? { ...a, ...mapa.get(a.id) } : a);
+
+  if (obterIdTokenGoogle() && estadoDocente.conectadoNuvem) {
+    const resp = await chamarApiAutenticada('salvar_alunos_avaliacao', { alunos: updates });
+    estadoDocente = mesclarEstadoServidor(resp, lista);
+    salvarPreviewSession(estadoDocente);
+    return { estado: estadoDocente, total: updates.length };
+  }
+
+  estadoDocente.alunos = lista;
+  registrarHistoricoLocal('Importação de Repositórios', `${updates.length} estudantes`, '', `${updates.length} repositório(s)`);
+  salvarPreviewSession(estadoDocente);
+  return { estado: estadoDocente, total: updates.length };
 }
 
 export async function notificarAvaliacaoIndividual({ alunoId, assunto, mensagem }) {
@@ -797,30 +804,27 @@ export async function notificarAvaliacaoIndividual({ alunoId, assunto, mensagem 
   return chamarApiAutenticada('notificar_avaliacao_individual', { alunoId, assunto, mensagem });
 }
 
+function localizarEstudante(termo, alunos) {
+  const alvo = removerAcentos(termo);
+  if (!alvo) return null;
+  let m = alunos.find(a => String(a.id) === String(termo).trim() || (a.matricula && String(a.matricula) === String(termo).trim()));
+  if (m) return m;
+  m = alunos.find(a => removerAcentos(a.nome) === alvo);
+  if (m) return m;
+  const palavras = alvo.split(/\s+/).filter(Boolean);
+  m = alunos.find(a => {
+    const norm = removerAcentos(a.nome);
+    return palavras.every(p => norm.includes(p));
+  });
+  return m || null;
+}
+
 /**
- * Converte JSON ou texto tabular ("Nome; status; link; data; observacao") em lista de entregas.
+ * Converte JSON ou texto tabular ("Nome; status; link; data; observacao; nota") em lista de entregas.
  */
 export function parsearLoteEntregas(texto, alunos = estadoDocente.alunos) {
   const bruto = String(texto || '').trim();
   if (!bruto) return { itens: [], naoEncontrados: [] };
-
-  const localizar = (termo) => {
-    const alvo = removerAcentos(termo);
-    if (!alvo) return null;
-    // 1. Por ID ou matrícula exata
-    let m = alunos.find(a => String(a.id) === String(termo).trim() || (a.matricula && String(a.matricula) === String(termo).trim()));
-    if (m) return m;
-    // 2. Nome completo exato
-    m = alunos.find(a => removerAcentos(a.nome) === alvo);
-    if (m) return m;
-    // 3. Início do nome ou contém todas as palavras informadas
-    const palavras = alvo.split(/\s+/).filter(Boolean);
-    m = alunos.find(a => {
-      const norm = removerAcentos(a.nome);
-      return palavras.every(p => norm.includes(p));
-    });
-    return m || null;
-  };
 
   let registrosRaw = [];
   if (bruto.startsWith('[') || bruto.startsWith('{')) {
@@ -845,7 +849,7 @@ export function parsearLoteEntregas(texto, alunos = estadoDocente.alunos) {
 
   registrosRaw.forEach(reg => {
     const chaveBusca = reg.alunoId || reg.matricula || reg.nome || '';
-    const al = localizar(chaveBusca);
+    const al = localizarEstudante(chaveBusca, alunos);
     if (!al) {
       if (chaveBusca) naoEncontrados.push(String(chaveBusca));
       return;
@@ -864,4 +868,45 @@ export function parsearLoteEntregas(texto, alunos = estadoDocente.alunos) {
   return { itens, naoEncontrados };
 }
 
-export { STATUS_ENTREGA_MAP };
+/**
+ * Converte texto tabular ("Nome; https://github.com/usuario/repo") ou JSON em lista de repositórios.
+ */
+export function parsearLoteRepositorios(texto, alunos = estadoDocente.alunos) {
+  const bruto = String(texto || '').trim();
+  if (!bruto) return { itens: [], naoEncontrados: [] };
+
+  let registrosRaw = [];
+  if (bruto.startsWith('[') || bruto.startsWith('{')) {
+    const parsed = JSON.parse(bruto);
+    registrosRaw = Array.isArray(parsed) ? parsed : (parsed.repositorios || parsed.alunos || []);
+  } else {
+    registrosRaw = bruto.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(linha => {
+      const partes = linha.split(/[;\t]/).map(x => x.trim());
+      return {
+        nome: partes[0] || '',
+        repoGithub: partes[1] || ''
+      };
+    });
+  }
+
+  const itens = [];
+  const naoEncontrados = [];
+  registrosRaw.forEach(reg => {
+    const chaveBusca = reg.alunoId || reg.matricula || reg.nome || '';
+    const al = localizarEstudante(chaveBusca, alunos);
+    if (!al) {
+      if (chaveBusca) naoEncontrados.push(String(chaveBusca));
+      return;
+    }
+    const repo = String(reg.repoGithub || reg.repo || reg.link || '').trim();
+    itens.push({
+      alunoId: String(al.id),
+      alunoNome: al.nome,
+      repoGithub: repo
+    });
+  });
+
+  return { itens, naoEncontrados };
+}
+
+export { ORIGENS_ROTEIRO, STATUS_ENTREGA_MAP };
