@@ -1,5 +1,6 @@
 \newcommand{\repoParteDois}{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/parte-2}
 \newcommand{\linkComandosDois}{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/comandos-parte-2.md}
+\newcommand{\linkZipParteDois}{https://chameoandre.github.io/CST-Sistemas-para-internet-programacao-para-internet-2/roteiro-6/roteiro-6-parte-2.zip}
 \newcommand{\repoSql}{https://github.com/chameoandre/CST-Sistemas-para-internet-programacao-para-internet-2/blob/main/roteiro-6/sql}
 \newcommand{\linkJanela}[1]{\hfill\href[pdfnewwindow=true]{#1}{\sffamily\scriptsize\bfseries\color{azulMedio}\faGithub\ Abrir no GitHub\,\faExternalLinkAlt}}
 \capaRoteiro{\faDatabase}{A Vitrine Comunitária no MariaDB}{Parte 2 — Trocar o SQLite pelo MariaDB sem mudar o contrato da API}
@@ -22,6 +23,12 @@
 \etapaMapa{ambar}{3}{Montar}{API e tela, passos 3 a 8 (Seções~\ref{sec:projeto} e~\ref{sec:codigo})}
 \etapaMapa{roxo}{4}{Comprovar}{CRUD e persistência, passo 9 (Seção~\ref{sec:testes})}
 \end{mapaAula}
+
+\begin{destaque}{verdeVivo}{\faFolderOpen}{Baixar todos os arquivos da Parte 2 (.zip)}
+Para baixar todos os arquivos de uma vez (scripts \texttt{sql/}, \texttt{backend/} e \texttt{frontend/} já organizados nas pastas certas):
+\href[pdfnewwindow=true]{\linkZipParteDois}{\bfseries\color{verde}\faDownload\ Baixar roteiro-6-parte-2.zip\,\faExternalLinkAlt}.
+Extraia o pacote na pasta de trabalho da UC, crie a tabela de serviços (Passos 1 e 2) e gere o seu \texttt{.env} no Passo 5 com \texttt{cp .env.example .env}.
+\end{destaque}
 
 \section{Onde este roteiro se encaixa}\label{sec:contexto}
 \trilhaRoteiros{6}
@@ -117,6 +124,9 @@ roteiro-6/parte-2/
 \passo{4}{Baixar os arquivos do backend}
 Clique em cada arquivo, use \textbf{Download raw file} e salve em
 \path{roteiro-6/parte-2/backend/}, mantendo o nome.
+Se você já baixou e extraiu o \href[pdfnewwindow=true]{\linkZipParteDois}{\texttt{roteiro-6-parte-2.zip}}
+do início do roteiro, todos os arquivos do backend e do frontend já estão nas pastas certas:
+faça a leitura abaixo e siga para o Passo 5.
 
 \begin{tabularx}{\textwidth}{P{0.36\textwidth}Y}
 \cabecalho \cab{Arquivo no GitHub} & \cab{Para que serve} \\
