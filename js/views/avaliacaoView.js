@@ -38,6 +38,8 @@ import {
   salvarRoteirosAvaliacao,
   adicionarNovoRoteiro,
   removerRoteiroCustomizado,
+  restaurarRoteirosSemestrePadrao,
+  enviarLinkEntregaEstudante,
   publicarAvaliacoes,
   salvarDadosAlunoAvaliacao,
   importarRepositoriosLote,
@@ -99,6 +101,62 @@ function badgeOrigemHtml(origem) {
   return `<span class="badge-pill ${meta.classe}" style="font-size: var(--fs-label);"><i class="${meta.icone} me-1"></i>${escapeHtml(meta.curto)}</span>`;
 }
 
+function montarLegendaColunasHtml(roteiros, modo = 'docente') {
+  const lista = Array.isArray(roteiros) ? roteiros : [];
+  if (!lista.length) return '';
+
+  const itensHtml = lista.map(r => {
+    const sigla = r.curto || r.id || r.codigo;
+    const desc = r.descricao || r.titulo || '';
+    return `
+      <div class="col-md-6 col-xl-4">
+        <div class="p-2 px-3 rounded border h-100" style="background: var(--bg-card-hover);">
+          <div class="d-flex align-items-center justify-content-between gap-2 mb-1 flex-wrap">
+            <span class="font-code fw-bold text-heading fs-small">${escapeHtml(sigla)}</span>
+            <div class="d-flex align-items-center gap-1">
+              ${badgeOrigemHtml(r.origem)}
+              <span class="text-muted fs-label">peso ${r.peso !== undefined ? r.peso : 1}</span>
+            </div>
+          </div>
+          <div class="fw-semibold text-heading fs-small">${escapeHtml(r.titulo || r.codigo)}</div>
+          ${desc && desc !== r.titulo ? `<div class="text-muted fs-label mt-1">${escapeHtml(desc)}</div>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const extrasHtml = modo === 'fechamento'
+    ? `
+      <div class="mt-3 pt-2 border-top d-flex flex-wrap gap-3 fs-label text-muted">
+        <span><strong class="text-heading">Média Final:</strong> média ponderada das atividades com nota lançada (aprovação direta &ge; 6,0).</span>
+        <span><strong class="text-heading">Parcial:</strong> ainda existem atividades sem nota (ficam fora do denominador).</span>
+        <span><strong class="text-heading">Situação:</strong> Aprovado (&ge; 6,0), Recuperação (&lt; 6,0), Parcial ou Sem nota.</span>
+      </div>`
+    : `
+      <div class="mt-3 pt-2 border-top d-flex flex-wrap gap-3 fs-label text-muted">
+        <span><strong class="text-heading">Média:</strong> média ponderada das atividades já avaliadas (sem notas inventadas).</span>
+        <span>${badgeStatusHtml('entregue', true)} conferida pelo professor</span>
+        <span>${badgeStatusHtml('pendente_conferencia', true)} enviada pelo aluno/SIGAA aguardando conferência</span>
+        <span>${badgeStatusHtml('nao_entregue', true)} não entregue</span>
+        <span>${badgeStatusHtml('', true)} ainda sem envio registrado</span>
+      </div>`;
+
+  return `
+    <div class="aval-card-box mt-3" id="avalLegendaColunas">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+        <h4 class="font-outfit fs-body fw-bold text-heading mb-0">
+          <i class="fa-solid fa-circle-info text-primary me-1"></i> Legenda das Colunas (${lista.length} atividades do semestre)
+        </h4>
+        <span class="text-muted fs-label">Cada coluna corresponde a uma atividade/roteiro avaliado</span>
+      </div>
+      <div class="row g-2">
+        ${itensHtml}
+      </div>
+      ${extrasHtml}
+    </div>
+  `;
+}
+
 export function inicializarSistemaAvaliacao(deps = {}) {
   contextoHost = { ...contextoHost, ...deps };
   garantirModalContainer();
@@ -158,7 +216,8 @@ export function trocarSubAbaAvaliacao(novaSubaba) {
 function montarCardsPanorama(isDoc, estado) {
   const rotsCalc = obterRoteirosNoCalculo(estado);
   const rotsSigaa = rotsCalc.filter(r => r.origem === 'sigaa');
-  const rotsRepo = rotsCalc.filter(r => r.origem !== 'sigaa');
+  const rotsSnct = rotsCalc.filter(r => r.origem === 'snct');
+  const rotsRepo = rotsCalc.filter(r => r.origem === 'repositorio');
   const pesosIguais = rotsCalc.length > 0 && rotsCalc.every(r => Number(r.peso) === Number(rotsCalc[0].peso));
   const ativos = (estado.alunos || []).filter(a => a.ativo !== false);
   const comRepo = ativos.filter(a => Boolean(urlSeguraEntrega(a.repoGithub))).length;
@@ -169,11 +228,11 @@ function montarCardsPanorama(isDoc, estado) {
         <div class="aval-inst-card h-100" style="border-top: 4px solid var(--accent-blue);">
           <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
             <span class="badge-pill badge-pill-blue">100% PRÁTICO</span>
-            <span class="aval-peso-chip">${rotsCalc.length} roteiros</span>
+            <span class="aval-peso-chip">${rotsCalc.length} atividades</span>
           </div>
-          <h3 class="font-outfit fs-body fw-bold text-heading mb-1">Roteiros &amp; Entregas</h3>
+          <h3 class="font-outfit fs-body fw-bold text-heading mb-1">Roteiros &amp; Atividades</h3>
           <p class="text-muted fs-small mb-0">
-            Sem avaliação teórica: toda a nota vem dos roteiros implementados (${pesosIguais ? 'pesos iguais por padrão' : 'pesos ponderados configurados'}).
+            Sem avaliação teórica: toda a nota vem das ${rotsCalc.length} atividades do semestre (${pesosIguais ? 'pesos iguais por padrão' : 'pesos ponderados configurados'}).
           </p>
         </div>
       </div>
@@ -181,12 +240,12 @@ function montarCardsPanorama(isDoc, estado) {
       <div class="col-md-6 col-xl-3">
         <div class="aval-inst-card h-100" style="border-top: 4px solid var(--accent-emerald);">
           <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-            <span class="badge-pill badge-pill-green">ENTREGA SIGAA</span>
-            <span class="aval-peso-chip">${rotsSigaa.length} item</span>
+            <span class="badge-pill badge-pill-green">SIGAA &amp; SNCT</span>
+            <span class="aval-peso-chip">${rotsSigaa.length + rotsSnct.length} marcos</span>
           </div>
-          <h3 class="font-outfit fs-body fw-bold text-heading mb-1">${escapeHtml(rotsSigaa.length ? rotsSigaa.map(r => r.curto).join(', ') : 'Atividade SIGAA')}</h3>
+          <h3 class="font-outfit fs-body fw-bold text-heading mb-1">${escapeHtml([...rotsSigaa, ...rotsSnct].map(r => r.curto).join(' · ') || 'Marcos Oficiais')}</h3>
           <p class="text-muted fs-small mb-0">
-            Entrega oficial já registrada no SIGAA integrada diretamente à média com status, data e link de conferência.
+            Entrega oficial da Atividade 1 no SIGAA e produção dos minicursos da SNCT integrados diretamente à matriz.
           </p>
         </div>
       </div>
@@ -197,9 +256,9 @@ function montarCardsPanorama(isDoc, estado) {
             <span class="badge-pill badge-pill-purple">REPOSITÓRIO GITHUB</span>
             <span class="aval-peso-chip">${isDoc ? `${comRepo}/${ativos.length} repos` : `${rotsRepo.length} roteiros`}</span>
           </div>
-          <h3 class="font-outfit fs-body fw-bold text-heading mb-1">Acompanhamento por Repositório</h3>
+          <h3 class="font-outfit fs-body fw-bold text-heading mb-1">Link Único ou Individual</h3>
           <p class="text-muted fs-small mb-0">
-            Cada roteiro publicado no repositório GitHub do estudante entra na matriz e novos roteiros podem ser adicionados ao longo do semestre.
+            Cada estudante pode enviar um único repositório GitHub para todos os roteiros ou um link individual por atividade.
           </p>
         </div>
       </div>
@@ -212,7 +271,7 @@ function montarCardsPanorama(isDoc, estado) {
           </div>
           <h3 class="font-outfit fs-body fw-bold text-heading mb-1">Média Ponderada Contínua</h3>
           <p class="text-muted fs-small mb-0">
-            Roteiros sem nota ficam fora do denominador (média parcial), garantindo transparência sem notas inventadas.
+            Atividades sem nota ficam fora do denominador (média parcial), garantindo transparência sem notas inventadas.
           </p>
         </div>
       </div>
@@ -416,14 +475,20 @@ function montarVisaoEstudante() {
             <strong class="text-heading">${escapeHtml(ent.codigo)}</strong>
             ${badgeOrigemHtml(ent.origem)}
           </div>
-          <div class="text-muted fs-small">${escapeHtml(ent.titulo)}</div>
+          <div class="text-heading fs-small">${escapeHtml(ent.titulo)}</div>
+          ${ent.descricao ? `<div class="text-muted fs-label">${escapeHtml(ent.descricao)}</div>` : ''}
         </td>
         <td class="text-center text-muted fs-small">peso ${ent.peso} <span class="fs-label">(${pct}%)</span></td>
         <td>${badgeStatusHtml(ent.status)}</td>
         <td>
-          ${linkSeguro
-            ? `<a href="${escapeHtml(linkSeguro)}" target="_blank" rel="noopener" class="aval-link-pill"><i class="bi bi-github"></i> ${escapeHtml(rotuloCurtoUrl(linkSeguro))}</a>`
-            : '<span class="text-muted fs-small">—</span>'}
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            ${linkSeguro
+              ? `<a href="${escapeHtml(linkSeguro)}" target="_blank" rel="noopener" class="aval-link-pill"><i class="bi bi-github"></i> ${escapeHtml(rotuloCurtoUrl(linkSeguro))}</a>`
+              : '<span class="text-muted fs-small">Não enviado</span>'}
+            <button type="button" class="btn btn-sm btn-outline-primary" data-aluno-edit-link="${escapeHtml(ent.roteiroId)}" title="Informar ou atualizar o link desta atividade">
+              <i class="bi bi-link-45deg"></i> ${linkSeguro ? 'Alterar' : 'Enviar link'}
+            </button>
+          </div>
         </td>
         <td class="text-muted fs-small">${formatarDataBr(ent.data)}</td>
         <td class="text-center">
@@ -439,8 +504,8 @@ function montarVisaoEstudante() {
   const blocoFinal = m.finalPublicado && m.final
     ? `<tr class="aval-row-total">
         <td colspan="5">
-          <strong>Média Final Consolidada (Roteiros &amp; Entregas)</strong>
-          ${m.final.avaliados !== undefined ? `<span class="text-muted fs-small ms-2">(${m.final.avaliados}/${m.final.totalRoteiros} roteiros avaliados)</span>` : ''}
+          <strong>Média Final Consolidada (Roteiros &amp; Atividades)</strong>
+          ${m.final.avaliados !== undefined ? `<span class="text-muted fs-small ms-2">(${m.final.avaliados}/${m.final.totalRoteiros} atividades avaliadas)</span>` : ''}
         </td>
         <td class="text-center">
           <strong class="text-heading">${formatarNota(m.final.mediaFinal)}</strong>
@@ -456,6 +521,35 @@ function montarVisaoEstudante() {
 
   return `
     ${avisoLocal}
+    <div class="aval-card-box mb-3" style="border-left: 4px solid var(--accent-blue);">
+      <h3 class="font-outfit fs-5 fw-bold text-heading mb-1">
+        <i class="bi bi-github text-primary me-1"></i> Enviar Link do Meu Repositório GitHub
+      </h3>
+      <p class="text-muted fs-small mb-3">
+        Você pode informar <strong>um único repositório GitHub</strong> contendo todos os seus roteiros abaixo, ou clicar em <strong>Enviar link</strong> em cada atividade separadamente. Para a correção, o importante é que todos os roteiros estejam presentes no(s) link(s) informado(s).
+      </p>
+      <form id="formAvalAlunoRepoUnico" class="row g-2 align-items-end">
+        <div class="col-md-8">
+          <label for="avalAlunoRepoUnicoInput" class="form-label fw-bold fs-small mb-1">URL do repositório único para todos os roteiros</label>
+          <input type="url" id="avalAlunoRepoUnicoInput" name="link" class="form-control font-code" value="${escapeHtml(repoAluno || '')}" placeholder="https://github.com/seu-usuario/prog-internet-2" required>
+        </div>
+        <div class="col-md-4 d-grid">
+          <button type="submit" class="btn btn-primary" id="btnAvalAlunoAplicarTodos">
+            <i class="bi bi-cloud-upload me-1"></i> Aplicar a Todos os Roteiros
+          </button>
+        </div>
+        <div class="col-12">
+          <div class="form-check mt-1">
+            <input class="form-check-input" type="checkbox" id="avalAlunoApenasVazios" name="apenasVazios">
+            <label class="form-check-label text-muted fs-label" for="avalAlunoApenasVazios">
+              Preencher apenas as atividades que ainda não têm link (preservar links individuais já informados)
+            </label>
+          </div>
+          <div id="avalAlunoRepoFeedback" class="fs-small mt-1 d-none"></div>
+        </div>
+      </form>
+    </div>
+
     <div class="aval-card-box mb-4">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pb-3 mb-3 border-bottom">
         <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -469,16 +563,16 @@ function montarVisaoEstudante() {
       </div>
 
       <h3 class="font-outfit fs-5 fw-bold text-heading mb-2">
-        <i class="fa-solid fa-list-check text-success me-1"></i> Minhas Entregas &amp; Notas por Roteiro
+        <i class="fa-solid fa-list-check text-success me-1"></i> Minhas Entregas &amp; Notas (${entregas.length} atividades)
       </h3>
       <div class="table-responsive">
         <table class="table table-hover align-middle aval-table mb-0">
           <thead>
             <tr>
-              <th>Roteiro / Entrega</th>
+              <th>Atividade / Roteiro</th>
               <th class="text-center">Peso</th>
               <th>Status</th>
-              <th>Link Informado</th>
+              <th>Meu Link GitHub / Entrega</th>
               <th>Data</th>
               <th class="text-center">Nota</th>
               <th>Observação Docente</th>
@@ -491,6 +585,16 @@ function montarVisaoEstudante() {
         </table>
       </div>
     </div>
+
+    ${montarLegendaColunasHtml(entregas.map(e => ({
+      id: e.roteiroId,
+      curto: e.curto || e.roteiroId,
+      codigo: e.codigo,
+      titulo: e.titulo,
+      descricao: e.descricao,
+      origem: e.origem,
+      peso: e.peso
+    })), 'estudante')}
   `;
 }
 
@@ -751,6 +855,7 @@ function montarSubabaEntregas(estado) {
         </table>
       </div>
     </div>
+    ${montarLegendaColunasHtml(roteiros, 'docente')}
   `;
 }
 
@@ -890,7 +995,9 @@ function montarSubabaFechamento(estado) {
       <textarea id="avalTsvFallback" class="form-control form-control-sm font-code mt-3 d-none" rows="5" readonly></textarea>
     </div>
 
-    <div class="aval-card-box mb-4">
+    ${montarLegendaColunasHtml(rots, 'fechamento')}
+
+    <div class="aval-card-box mb-4 mt-4">
       <h3 class="font-outfit fs-5 fw-bold text-heading mb-1">
         <i class="fa-solid fa-eye text-primary me-1"></i> Controle de Publicação para os Estudantes (Padrão PI-II)
       </h3>
@@ -962,6 +1069,9 @@ function montarSubabaConfig(estado) {
           <button type="button" class="btn btn-sm btn-success" id="btnAvalNovoRoteiroConfig">
             <i class="fa-solid fa-plus me-1"></i> Novo Roteiro
           </button>
+          <button type="button" class="btn btn-sm btn-outline-primary" id="btnAvalRestaurarPadraoSemestre" title="Garante todas as 8 atividades oficiais do semestre (R01 a R06-P2 + SNCT)">
+            <i class="fa-solid fa-list-check me-1"></i> Restaurar 8 do Semestre
+          </button>
           <button type="button" class="btn btn-sm btn-outline-secondary" id="btnAvalIgualarPesos">
             <i class="fa-solid fa-equals me-1"></i> Igualar Pesos (= 1)
           </button>
@@ -993,11 +1103,13 @@ function montarSubabaConfig(estado) {
                   </td>
                   <td style="min-width: 210px;">
                     <input type="text" class="form-control form-control-sm" name="titulo_${escapeHtml(r.id)}" value="${escapeHtml(r.titulo)}" aria-label="Título ${escapeHtml(r.id)}">
+                    <input type="text" class="form-control form-control-sm mt-1 text-muted" name="descricao_${escapeHtml(r.id)}" value="${escapeHtml(r.descricao || '')}" placeholder="Legenda / descrição curta da coluna..." aria-label="Legenda ${escapeHtml(r.id)}">
                   </td>
-                  <td style="min-width: 150px;">
+                  <td style="min-width: 155px;">
                     <select class="form-select form-select-sm" name="origem_${escapeHtml(r.id)}" aria-label="Origem ${escapeHtml(r.id)}">
-                      <option value="repositorio" ${r.origem !== 'sigaa' ? 'selected' : ''}>Repositório GitHub</option>
+                      <option value="repositorio" ${r.origem === 'repositorio' ? 'selected' : ''}>Repositório GitHub</option>
                       <option value="sigaa" ${r.origem === 'sigaa' ? 'selected' : ''}>Entrega no SIGAA</option>
+                      <option value="snct" ${r.origem === 'snct' ? 'selected' : ''}>Extensão SNCT</option>
                     </select>
                   </td>
                   <td>
@@ -1188,7 +1300,7 @@ function garantirModalContainer() {
   div.id = 'avalModalOverlay';
   div.className = 'app-modal-overlay';
   div.innerHTML = `
-    <div class="app-modal-box aval-modal-box" role="dialog" aria-modal="true" aria-labelledby="avalModalTitulo">
+    <div class="app-modal-container aval-modal-box" role="dialog" aria-modal="true" aria-labelledby="avalModalTitulo">
       <div class="app-modal-header">
         <div>
           <h3 class="font-outfit fs-5 fw-bold text-heading mb-0" id="avalModalTitulo">Avaliação</h3>
@@ -1398,8 +1510,13 @@ function abrirModalNovoRoteiro() {
         </div>
 
         <div class="mb-3">
-          <label for="avalNovoRotTitulo" class="form-label fw-bold fs-small">Título / Descrição</label>
+          <label for="avalNovoRotTitulo" class="form-label fw-bold fs-small">Título / Nome da Atividade</label>
           <input type="text" id="avalNovoRotTitulo" name="titulo" class="form-control" placeholder="Ex.: Autenticação JWT & Deploy da Aplicação" required>
+        </div>
+
+        <div class="mb-3">
+          <label for="avalNovoRotDesc" class="form-label fw-bold fs-small">Legenda da Coluna (o que será verificado)</label>
+          <input type="text" id="avalNovoRotDesc" name="descricao" class="form-control" placeholder="Ex.: Descrição curta exibida na legenda das tabelas docente e estudante">
         </div>
 
         <div class="row g-3 mb-3">
@@ -1408,6 +1525,7 @@ function abrirModalNovoRoteiro() {
             <select id="avalNovoRotOrigem" name="origem" class="form-select">
               <option value="repositorio" selected>Repositório GitHub do aluno</option>
               <option value="sigaa">Entrega oficial no SIGAA</option>
+              <option value="snct">Extensão SNCT / Moodle</option>
             </select>
           </div>
           <div class="col-md-4">
@@ -1443,6 +1561,7 @@ function abrirModalNovoRoteiro() {
         codigo: fd.get('codigo'),
         curto: fd.get('curto'),
         titulo: fd.get('titulo'),
+        descricao: fd.get('descricao'),
         origem: fd.get('origem'),
         prazo: fd.get('prazo'),
         peso: fd.get('peso')
@@ -1739,6 +1858,72 @@ function baixarCsvSigaa() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function abrirModalLinkEstudante(roteiroId) {
+  const m = obterEstadoAluno();
+  if (!m || !m.vinculado) return;
+  const ent = (m.entregas || []).find(e => e.roteiroId === roteiroId);
+  if (!ent) return;
+  const repoPrincipal = urlSeguraEntrega(m.aluno && m.aluno.repoGithub);
+
+  const corpo = abrirModalAvaliacao(
+    `Enviar Link — ${ent.codigo}`,
+    `${ent.titulo}`,
+    `
+      <form id="formAvalAlunoLinkIndiv">
+        ${repoPrincipal ? `
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 p-2 px-3 rounded border mb-3" style="background: var(--bg-card-hover);">
+            <span class="fs-small"><i class="bi bi-github me-1"></i> Repositório principal: <strong>${escapeHtml(rotuloCurtoUrl(repoPrincipal))}</strong></span>
+            <button type="button" class="btn btn-sm btn-outline-primary" id="btnAvalAlunoUsarRepo">Usar este link</button>
+          </div>
+        ` : ''}
+        <div class="mb-3">
+          <label for="avalAlunoLinkIndivInput" class="form-label fw-bold fs-small">Link do repositório GitHub ou GitHub Pages desta atividade</label>
+          <input type="url" id="avalAlunoLinkIndivInput" name="link" class="form-control font-code" value="${escapeHtml(ent.link || '')}" placeholder="https://github.com/seu-usuario/repositorio" required>
+          <div class="form-text fs-label text-muted">Ao enviar, o status passa para <strong>Pendente de conferência</strong> (se já estiver como Entregue, permanece conferido).</div>
+        </div>
+        <div id="avalModalErro" class="alert alert-danger py-2 fs-small d-none"></div>
+        <div class="d-flex justify-content-end gap-2 pt-2 border-top">
+          <button type="button" class="btn btn-outline-secondary" id="btnAvalModalCancelar">Cancelar</button>
+          <button type="submit" class="btn btn-success" id="btnAvalModalSalvar"><i class="bi bi-cloud-upload me-1"></i> Salvar Link</button>
+        </div>
+      </form>
+    `
+  );
+
+  const btnUsar = corpo.querySelector('#btnAvalAlunoUsarRepo');
+  if (btnUsar && repoPrincipal) {
+    btnUsar.onclick = () => {
+      const inp = corpo.querySelector('#avalAlunoLinkIndivInput');
+      if (inp) inp.value = repoPrincipal;
+    };
+  }
+
+  corpo.querySelector('#btnAvalModalCancelar').onclick = fecharModalAvaliacao;
+  corpo.querySelector('#formAvalAlunoLinkIndiv').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = corpo.querySelector('#btnAvalModalSalvar');
+    const errBox = corpo.querySelector('#avalModalErro');
+    errBox.classList.add('d-none');
+    btn.disabled = true;
+    try {
+      const fd = new FormData(e.target);
+      await enviarLinkEntregaEstudante({
+        modo: 'individual',
+        roteiroId: ent.roteiroId,
+        link: fd.get('link'),
+        usuarioAtual: contextoHost.obterUsuario()
+      });
+      fecharModalAvaliacao();
+      renderizarAbaAvaliacao();
+      showToast('Link enviado!', `${ent.codigo} atualizado para conferência do professor.`, 'fa-solid fa-circle-check text-success');
+    } catch (err) {
+      errBox.textContent = err.message || 'Erro ao enviar o link.';
+      errBox.classList.remove('d-none');
+      btn.disabled = false;
+    }
+  };
+}
+
 function ligarEventosGlobais(root) {
   root.querySelectorAll('[data-aval-subtab]').forEach(btn => {
     btn.onclick = () => trocarSubAbaAvaliacao(btn.dataset.avalSubtab);
@@ -1760,6 +1945,42 @@ function ligarEventosGlobais(root) {
   if (btnAtualizarAl) {
     btnAtualizarAl.onclick = () => atualizarAbaAvaliacao(true);
   }
+
+  // Envio pelo estudante: repositório único para todos os roteiros
+  const formRepoUnico = root.querySelector('#formAvalAlunoRepoUnico');
+  if (formRepoUnico) {
+    formRepoUnico.onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = formRepoUnico.querySelector('#btnAvalAlunoAplicarTodos');
+      const fb = formRepoUnico.querySelector('#avalAlunoRepoFeedback');
+      const linkVal = formRepoUnico.querySelector('#avalAlunoRepoUnicoInput').value;
+      const apenasVazios = Boolean(formRepoUnico.querySelector('#avalAlunoApenasVazios').checked);
+      if (fb) fb.classList.add('d-none');
+      if (btn) btn.disabled = true;
+      try {
+        await enviarLinkEntregaEstudante({
+          modo: 'todos',
+          link: linkVal,
+          apenasVazios,
+          usuarioAtual: contextoHost.obterUsuario()
+        });
+        renderizarAbaAvaliacao();
+        showToast('Repositório enviado!', 'Seu link foi aplicado às atividades e aguarda conferência.', 'bi bi-github text-success');
+      } catch (err) {
+        if (fb) {
+          fb.className = 'fs-small mt-1 text-danger fw-semibold';
+          fb.textContent = err.message || 'Não foi possível salvar o link.';
+          fb.classList.remove('d-none');
+        }
+        if (btn) btn.disabled = false;
+      }
+    };
+  }
+
+  // Envio pelo estudante: link individual por atividade
+  root.querySelectorAll('[data-aluno-edit-link]').forEach(btn => {
+    btn.onclick = () => abrirModalLinkEstudante(btn.dataset.alunoEditLink);
+  });
 }
 
 function ligarEventosDocente(root, estado) {
@@ -1898,6 +2119,21 @@ function ligarEventosDocente(root, estado) {
     formPesos.addEventListener('change', atualizarSomas);
     atualizarSomas();
 
+    const btnRestaurarSem = formPesos.querySelector('#btnAvalRestaurarPadraoSemestre');
+    if (btnRestaurarSem) {
+      btnRestaurarSem.onclick = async () => {
+        btnRestaurarSem.disabled = true;
+        try {
+          await restaurarRoteirosSemestrePadrao();
+          renderizarAbaAvaliacao();
+          showToast('Atividades restauradas', 'As 8 atividades oficiais do semestre (R01 a R06-P2 + SNCT) foram sincronizadas.', 'fa-solid fa-list-check text-success');
+        } catch (err) {
+          btnRestaurarSem.disabled = false;
+          showToast('Erro ao restaurar', err.message || 'Falha ao restaurar atividades.', 'fa-solid fa-triangle-exclamation text-warning');
+        }
+      };
+    }
+
     const btnIgualar = formPesos.querySelector('#btnAvalIgualarPesos');
     if (btnIgualar) {
       btnIgualar.onclick = () => {
@@ -1929,12 +2165,14 @@ function ligarEventosDocente(root, estado) {
       try {
         const novosRoteiros = estado.roteiros.map(r => {
           const codigoVal = formPesos.querySelector(`[name="codigo_${r.id}"]`).value.trim() || r.codigo;
+          const descInp = formPesos.querySelector(`[name="descricao_${r.id}"]`);
           const origemVal = formPesos.querySelector(`[name="origem_${r.id}"]`).value;
           return {
             ...r,
             codigo: codigoVal,
             curto: r.curto || r.id,
             titulo: formPesos.querySelector(`[name="titulo_${r.id}"]`).value.trim() || r.titulo,
+            descricao: descInp ? descInp.value.trim() : (r.descricao || ''),
             origem: origemVal,
             prazo: formPesos.querySelector(`[name="prazo_${r.id}"]`).value,
             peso: Number(formPesos.querySelector(`[name="peso_rot_${r.id}"]`).value) || 0,

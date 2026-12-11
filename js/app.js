@@ -22,8 +22,8 @@ import {
   atualizarAbaAvaliacao,
   trocarSubAbaAvaliacao,
   renderizarAbaAvaliacao
-} from "./views/avaliacaoView.js?v=20261208_aval2";
-import { gerarTSVSigaa, obterEstadoDocente } from "./services/avaliacaoService.js?v=20261208_aval2";
+} from "./views/avaliacaoView.js?v=20261210_aval3";
+import { gerarTSVSigaa, obterEstadoDocente } from "./services/avaliacaoService.js?v=20261210_aval3";
 
 
 // Exportação no namespace window.ProgWeb2

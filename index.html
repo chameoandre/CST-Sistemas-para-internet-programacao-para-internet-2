@@ -3538,6 +3538,29 @@
     .aval-modal-box {
       max-width: 720px;
       width: 94%;
+      background: var(--bg-card);
+      color: var(--text-main);
+    }
+    .aval-modal-box form {
+      display: block;
+      height: auto;
+      overflow: visible;
+    }
+    .aval-modal-box .app-modal-body {
+      background: var(--bg-card);
+      color: var(--text-main);
+    }
+    .aval-modal-box .form-label {
+      color: var(--text-main);
+    }
+    .aval-modal-box .form-control,
+    .aval-modal-box .form-select {
+      background: var(--bg-body);
+      color: var(--text-main);
+      border-color: var(--border-color);
+    }
+    [data-theme="dark"] .aval-modal-box .btn-close {
+      filter: invert(1) grayscale(100%) brightness(200%);
     }
 </style>
 </head>
@@ -7373,6 +7396,6 @@ Para consolidar os conteúdos de interface responsiva (Bootstrap 5), manipulaç�
   </footer>
 
   <!-- FRONTEND MODULARIZADO COM ES6 MODULES -->
-  <script type="module" src="js/app.js?v=20261208_aval2"></script>
+  <script type="module" src="js/app.js?v=20261210_aval3"></script>
 </body>
 </html>

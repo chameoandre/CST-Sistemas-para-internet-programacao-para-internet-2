@@ -21,7 +21,7 @@ import { ESTUDANTES_PADRAO, IDS_ESTUDANTES_INATIVOS_SIGAA } from "../config/cons
 import { chamarApiAutenticada } from "./apiService.js";
 import { obterIdTokenGoogle, removerAcentos } from "./authService.js";
 
-const SESSION_PREVIEW_KEY = 'progweb2_avaliacao_preview_docente_v2';
+const SESSION_PREVIEW_KEY = 'progweb2_avaliacao_preview_docente_v3';
 
 function clonar(v) {
   return JSON.parse(JSON.stringify(v));
@@ -67,21 +67,27 @@ export function normalizarStatusEntrega(status) {
 
 export function normalizarOrigemRoteiro(origem) {
   const s = String(origem || '').trim().toLowerCase();
-  return s === 'sigaa' ? 'sigaa' : 'repositorio';
+  if (s === 'sigaa') return 'sigaa';
+  if (s === 'snct') return 'snct';
+  return 'repositorio';
 }
 
 export function normalizarRoteiro(r, idx = 0) {
   const fallbackId = 'R' + String(idx + 1).padStart(2, '0');
   const id = String((r && r.id) || fallbackId).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || fallbackId;
+  const padrao = ROTEIROS_ENTREGA_PADRAO.find(p => p.id === id) || null;
   const pesoRaw = r && r.peso !== undefined && r.peso !== null
     ? Number(String(r.peso).replace(',', '.'))
     : 1;
   return {
     id,
-    codigo: String((r && r.codigo) || id).trim(),
-    curto: String((r && r.curto) || id).trim(),
-    titulo: String((r && r.titulo) || '').trim(),
-    origem: normalizarOrigemRoteiro(r && r.origem ? r.origem : (id === 'R03' ? 'sigaa' : 'repositorio')),
+    codigo: String((r && r.codigo) || (padrao && padrao.codigo) || id).trim(),
+    curto: String((r && r.curto) || (padrao && padrao.curto) || id).trim(),
+    titulo: String((r && r.titulo) || (padrao && padrao.titulo) || '').trim(),
+    descricao: String((r && r.descricao) || (padrao && padrao.descricao) || '').trim(),
+    origem: normalizarOrigemRoteiro(
+      r && r.origem ? r.origem : (padrao ? padrao.origem : (id === 'R03' ? 'sigaa' : (id === 'SNCT' ? 'snct' : 'repositorio')))
+    ),
     prazo: String((r && r.prazo) || '').trim(),
     peso: Number.isNaN(pesoRaw) ? 1 : Math.max(0, pesoRaw),
     ativo: r ? (r.ativo !== false && String(r.ativo) !== 'false') : true,
@@ -92,7 +98,7 @@ export function normalizarRoteiro(r, idx = 0) {
 export function gerarProximoIdRoteiro(roteiros = []) {
   let maior = 0;
   (roteiros || []).forEach(r => {
-    const m = /^R(\d+)$/i.exec(String(r && r.id || '').trim());
+    const m = /^R(\d+)/i.exec(String(r && r.id || '').trim());
     if (m) {
       const num = Number(m[1]);
       if (num > maior) maior = num;
@@ -494,6 +500,7 @@ function montarVisaoAlunoLocal(state, usuarioAtual, aviso) {
       codigo: r.codigo,
       curto: r.curto,
       titulo: r.titulo,
+      descricao: r.descricao || '',
       origem: r.origem || 'repositorio',
       prazo: r.prazo,
       peso,
@@ -683,6 +690,7 @@ export async function adicionarNovoRoteiro(dados) {
     codigo: String((dados && dados.codigo) || codigoPadrao).trim(),
     curto: String((dados && dados.curto) || id).trim(),
     titulo,
+    descricao: String((dados && dados.descricao) || '').trim(),
     origem: dados && dados.origem ? dados.origem : 'repositorio',
     prazo: String((dados && dados.prazo) || '').trim(),
     peso: dados && dados.peso !== undefined && dados.peso !== '' ? dados.peso : 1,
@@ -692,6 +700,110 @@ export async function adicionarNovoRoteiro(dados) {
 
   const atualizada = [...estadoDocente.roteiros, novo];
   return salvarRoteirosAvaliacao(atualizada);
+}
+
+export async function restaurarRoteirosSemestrePadrao() {
+  const existentes = new Map((estadoDocente.roteiros || []).map(r => [r.id, r]));
+  const base = ROTEIROS_ENTREGA_PADRAO.map((pad, idx) => {
+    const ant = existentes.get(pad.id);
+    return normalizarRoteiro({
+      ...pad,
+      publicado: ant ? Boolean(ant.publicado) : false
+    }, idx);
+  });
+  // Preserva roteiros extras criados manualmente (ex.: R07+)
+  const idsPadrao = new Set(base.map(r => r.id));
+  const extras = (estadoDocente.roteiros || []).filter(r => !idsPadrao.has(r.id) && r.id !== 'R06');
+  return salvarRoteirosAvaliacao([...base, ...extras]);
+}
+
+export async function enviarLinkEntregaEstudante({ modo = 'individual', roteiroId = '', link = '', apenasVazios = false, usuarioAtual = null }) {
+  const urlLimpa = urlSeguraEntrega(link);
+  if (!urlLimpa) {
+    throw new Error('Informe um link completo começando com https:// (ex.: https://github.com/seu-usuario/seu-repositorio).');
+  }
+  const modoNorm = modo === 'todos' ? 'todos' : 'individual';
+  if (modoNorm === 'individual' && !String(roteiroId || '').trim()) {
+    throw new Error('Selecione o roteiro/atividade para enviar o link.');
+  }
+
+  const token = obterIdTokenGoogle();
+  if (token) {
+    try {
+      const resp = await chamarApiAutenticada('enviar_link_estudante', {
+        modo: modoNorm,
+        roteiroId: String(roteiroId || '').trim(),
+        link: urlLimpa,
+        apenasVazios: Boolean(apenasVazios)
+      });
+      estadoAluno = {
+        conectadoNuvem: true,
+        ...(resp.minhas || resp)
+      };
+      return estadoAluno;
+    } catch (err) {
+      if (!usuarioAtual) throw err;
+      // Continua para pré-visualização local apenas se o Apps Script ainda não tiver a ação
+      if (!/desconhecida|inv[áa]lida|offline/i.test(String(err.message || ''))) {
+        throw err;
+      }
+    }
+  }
+
+  // Fallback seguro apenas para pré-visualização local (nunca altera nota nem observação docente)
+  const prev = carregarPreviewSession() || estadoDocente;
+  const emailLow = String((usuarioAtual && usuarioAtual.email) || '').toLowerCase().trim();
+  const aluno = (prev.alunos || []).find(a =>
+    (usuarioAtual && usuarioAtual.alunoId && String(a.id) === String(usuarioAtual.alunoId)) ||
+    (emailLow && a.email === emailLow)
+  );
+  if (!aluno) {
+    throw new Error('Faça login com sua conta Google institucional para enviar o link do seu repositório.');
+  }
+
+  const hojeIso = new Date().toISOString().slice(0, 10);
+  const atualizarUma = (rotId) => {
+    const chave = `${rotId}|${aluno.id}`;
+    const ant = prev.entregas[chave] || {
+      roteiroId: rotId,
+      alunoId: aluno.id,
+      status: '',
+      link: '',
+      data: '',
+      observacao: '',
+      nota: null
+    };
+    if (apenasVazios && ant.link) return;
+    const statusAtual = normalizarStatusEntrega(ant.status);
+    const novoStatus = (statusAtual === '' || statusAtual === 'nao_entregue')
+      ? 'pendente_conferencia'
+      : statusAtual;
+    prev.entregas[chave] = {
+      ...ant,
+      roteiroId: rotId,
+      alunoId: aluno.id,
+      status: novoStatus,
+      link: urlLimpa,
+      data: hojeIso,
+      atualizadoEm: new Date().toISOString()
+    };
+  };
+
+  if (modoNorm === 'todos') {
+    aluno.repoGithub = urlLimpa;
+    obterRoteirosAtivos(prev).forEach(r => atualizarUma(r.id));
+  } else {
+    atualizarUma(String(roteiroId).trim());
+  }
+
+  estadoDocente = prev;
+  salvarPreviewSession(estadoDocente);
+  estadoAluno = montarVisaoAlunoLocal(
+    estadoDocente,
+    usuarioAtual,
+    'Link salvo na pré-visualização local (faça login Google com o Apps Script atualizado para gravar na planilha oficial).'
+  );
+  return estadoAluno;
 }
 
 export async function removerRoteiroCustomizado(roteiroId) {

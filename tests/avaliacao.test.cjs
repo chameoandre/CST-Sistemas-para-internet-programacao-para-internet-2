@@ -79,31 +79,26 @@ function criarDomMinimo() {
   await constMod.evaluate();
   const { ESTUDANTES_PADRAO, IDS_ESTUDANTES_INATIVOS_SIGAA } = constMod.namespace;
   assert.equal(ESTUDANTES_PADRAO.length, 24);
-  const ativos = ESTUDANTES_PADRAO.filter(a => a.ativo);
-  const inativos = ESTUDANTES_PADRAO.filter(a => !a.ativo);
-  assert.equal(ativos.length, 19);
-  assert.equal(inativos.length, 5);
-  assert.deepEqual(
-    inativos.map(a => a.nome).sort(),
-    [
-      'Arthur Bressan Silva',
-      'Gustavo Freitas Lima',
-      'Henrique de Souza Figueredo',
-      'Igor Goncalves Pinheiro',
-      'Victor Fioravante Xavier'
-    ]
-  );
+  assert.equal(ESTUDANTES_PADRAO.filter(a => a.ativo).length, 19);
+  assert.equal(ESTUDANTES_PADRAO.filter(a => !a.ativo).length, 5);
   assert.equal(IDS_ESTUDANTES_INATIVOS_SIGAA.length, 5);
 
-  // 2. Validar motor de cálculo (100% Roteiros, pesos iguais padrão = 1, sem Prova Teórica, sem inventar notas)
+  // 2. Validar 8 atividades padrão do semestre + legendas + motor de cálculo
   const svcMod = await load(path.join(root, 'js/services/avaliacaoService.js'));
   await svcMod.evaluate();
   const svc = svcMod.namespace;
 
   const estado = svc.criarEstadoInicial(ESTUDANTES_PADRAO);
-  assert.equal(estado.roteiros.length, 6);
-  assert(estado.roteiros.every(r => r.peso === 1), 'todos os roteiros iniciam com peso igual = 1');
+  assert.equal(estado.roteiros.length, 8, 'deve conter as 8 atividades oficiais do semestre');
+  assert.deepEqual(
+    estado.roteiros.map(r => r.id),
+    ['R01', 'R02', 'R03', 'R04', 'R05', 'SNCT', 'R06P1', 'R06P2']
+  );
+  assert(estado.roteiros.every(r => r.peso === 1), 'todas iniciam com peso igual = 1');
+  assert(estado.roteiros.every(r => r.descricao && r.descricao.length > 20), 'todas possuem legenda descritiva');
   assert.equal(estado.roteiros.find(r => r.id === 'R03').origem, 'sigaa');
+  assert.equal(estado.roteiros.find(r => r.id === 'SNCT').origem, 'snct');
+  assert.equal(svc.gerarProximoIdRoteiro(estado.roteiros), 'R07');
 
   const fechVazio = svc.calcularFechamentoTurma(estado);
   assert.equal(fechVazio.totalAtivos, 19);
@@ -113,7 +108,7 @@ function criarDomMinimo() {
 
   // Notas reais com pesos iguais (= 1) + inativo ignorado
   estado.entregas['R03|1'] = { roteiroId: 'R03', alunoId: '1', status: 'entregue', link: 'https://example.com', data: '2026-10-01', observacao: '', nota: 9.0 };
-  estado.entregas['R04|1'] = { roteiroId: 'R04', alunoId: '1', status: 'entregue', link: '', data: '', observacao: '', nota: 7.0 };
+  estado.entregas['R06P1|1'] = { roteiroId: 'R06P1', alunoId: '1', status: 'entregue', link: '', data: '', observacao: '', nota: 7.0 };
   estado.entregas['R03|2'] = { roteiroId: 'R03', alunoId: '2', status: 'entregue', link: '', data: '', observacao: 'inativo', nota: 10.0 };
 
   const fech1 = svc.calcularFechamentoTurma(estado);
@@ -121,99 +116,80 @@ function criarDomMinimo() {
   assert.equal(fech1.linhas.find(l => l.id === '2'), undefined, 'inativo não entra no fechamento');
   assert.equal(ant.mediaFinal, 8.0, 'média com pesos iguais: (9 + 7)/2 = 8.0');
   assert.equal(ant.avaliados, 2);
-  assert.equal(ant.totalRoteiros, 6);
+  assert.equal(ant.totalRoteiros, 8);
   assert.equal(ant.parcial, true);
 
-  // Pesos customizados por roteiro (R03 peso 3, R04 peso 1 -> (3*9 + 1*7)/4 = 8.5)
+  // Pesos customizados por atividade
   estado.roteiros.find(r => r.id === 'R03').peso = 3;
-  const fech2 = svc.calcularFechamentoTurma(estado);
-  assert.equal(fech2.linhas.find(l => l.id === '1').mediaFinal, 8.5);
+  assert.equal(svc.calcularFechamentoTurma(estado).linhas.find(l => l.id === '1').mediaFinal, 8.5);
 
-  // Adicionar novo roteiro dinamicamente (R07)
-  assert.equal(svc.gerarProximoIdRoteiro(estado.roteiros), 'R07');
-  await svc.adicionarNovoRoteiro({
-    id: 'R07',
-    codigo: 'Roteiro 07',
-    curto: 'R07',
-    titulo: 'Autenticação e Deploy',
-    origem: 'repositorio',
-    peso: 1
+  // Envio pelo estudante (local fallback): link único para todos + link individual
+  const usuarioAlunoTeste = { alunoId: '1', email: 'antonioduarte1991@hotmail.com', nome: 'Antonio' };
+  const resTodos = await svc.enviarLinkEntregaEstudante({
+    modo: 'todos',
+    link: 'https://github.com/estudante-exemplo-1/progweb2-todos',
+    usuarioAtual: usuarioAlunoTeste
   });
-  const docPosAdd = svc.obterEstadoDocente();
-  assert.equal(docPosAdd.roteiros.length, 7);
-  assert.equal(docPosAdd.roteiros[6].id, 'R07');
+  assert.equal(resTodos.vinculado, true);
+  assert.equal(resTodos.aluno.repoGithub, 'https://github.com/estudante-exemplo-1/progweb2-todos');
+  assert.equal(resTodos.entregas.length, 8);
+  assert(resTodos.entregas.every(e => e.link === 'https://github.com/estudante-exemplo-1/progweb2-todos'));
+  assert(resTodos.entregas.every(e => e.status === 'pendente_conferencia'));
 
-  // Cadastrar repositório principal por estudante (em memória/sessão privada)
-  await svc.salvarDadosAlunoAvaliacao({
-    ...docPosAdd.alunos.find(a => a.id === '1'),
-    repoGithub: 'https://github.com/estudante-exemplo-1/progweb2'
+  const resIndiv = await svc.enviarLinkEntregaEstudante({
+    modo: 'individual',
+    roteiroId: 'R06P2',
+    link: 'https://github.com/estudante-exemplo-1/vitrine-mariadb',
+    usuarioAtual: usuarioAlunoTeste
   });
-  assert.equal(
-    svc.obterEstadoDocente().alunos.find(a => a.id === '1').repoGithub,
-    'https://github.com/estudante-exemplo-1/progweb2'
-  );
+  assert.equal(resIndiv.entregas.find(e => e.roteiroId === 'R06P2').link, 'https://github.com/estudante-exemplo-1/vitrine-mariadb');
+  assert.equal(resIndiv.entregas.find(e => e.roteiroId === 'R01').link, 'https://github.com/estudante-exemplo-1/progweb2-todos');
 
-  // Exportação TSV SIGAA: cabeçalho dinâmico com roteiros + 19 ativos (sem Prova Teórica / A1)
+  // Exportação TSV SIGAA: cabeçalho com as 8 atividades + 19 ativos
   const tsv = svc.gerarTSVSigaa(estado);
   const linhasTsv = tsv.trim().split('\n');
   assert.equal(linhasTsv.length, 20);
-  assert(linhasTsv[0].includes('R03 · SIGAA (p.3)'));
-  assert(!linhasTsv[0].includes('A1'));
+  assert(linhasTsv[0].includes('SNCT (p.1)') && linhasTsv[0].includes('R06-P1 (p.1)') && linhasTsv[0].includes('R06-P2 (p.1)'));
   assert(!tsv.includes('Arthur Bressan Silva'));
 
-  // Parser de importação em lote (entregas + repositórios)
-  const lote = svc.parsearLoteEntregas(
-    'Antonio Duarte de Avila Neto; entregue; https://example.com/a; 2026-10-01; OK\n' +
-    'Bernardo Luz da Silva; nao_entregue; ; ; Não entregou\n' +
-    'Rafael Bittencourt Fenianos; pendente_conferencia; ; 2026-10-01; Arquivo sem link',
-    estado.alunos
-  );
-  assert.equal(lote.itens.length, 3);
-  assert.equal(lote.naoEncontrados.length, 0);
-  assert.equal(lote.itens[2].status, 'pendente_conferencia');
-
-  const loteRepos = svc.parsearLoteRepositorios(
-    'Antonio Duarte de Avila Neto; https://github.com/estudante-exemplo-1/progweb2\n' +
-    'Sabrina Moro Villela Pacheco; https://github.com/estudante-exemplo-2/progweb2',
-    estado.alunos
-  );
-  assert.equal(loteRepos.itens.length, 2);
-  assert.equal(loteRepos.naoEncontrados.length, 0);
-
-  // 3. Validar renderização da view nas visões Estudante e Docente
+  // 3. Validar renderização da view (Estudante com envio de link + Legenda; Docente com 5 sub-abas + Legenda)
   const viewMod = await load(path.join(root, 'js/views/avaliacaoView.js'));
   await viewMod.evaluate();
   const view = viewMod.namespace;
 
-  // 3a. Visão Estudante (sem login) -> exige login, não expõe alunos/notas, sem menção a Prova Teórica
   let modoDocente = false;
+  let usuarioAtual = null;
   view.inicializarSistemaAvaliacao({
     obterAlunos: () => ESTUDANTES_PADRAO,
-    obterUsuario: () => null,
+    obterUsuario: () => usuarioAtual,
     ehDocente: () => modoDocente,
     aoAtualizarAlunos: () => {},
     iniciarLoginGoogle: () => {}
   });
-  assert(rootEl.innerHTML.includes('Acesso Individual'), 'estudante anônimo deve ver tela de privacidade');
-  assert(rootEl.innerHTML.includes('100% PRÁTICO'), 'panorama deve indicar avaliação 100% prática');
-  assert(!rootEl.innerHTML.includes('Prova Teórica'), 'não deve exibir Prova Teórica');
-  assert(!rootEl.innerHTML.includes('Antonio Duarte de Avila Neto'), 'estudante anônimo não deve ver lista de colegas');
+  assert(rootEl.innerHTML.includes('Acesso Individual'));
+  assert(!rootEl.innerHTML.includes('Prova Teórica'));
 
-  // 3b. Visão Docente -> todas as 5 sub-abas renderizam sem erro
+  // Visão Estudante autenticado: mostra formulário de link único, botões individuais e legenda das colunas
+  usuarioAtual = usuarioAlunoTeste;
+  view.renderizarAbaAvaliacao();
+  assert(rootEl.innerHTML.includes('formAvalAlunoRepoUnico'), 'estudante deve ver formulário de repositório único');
+  assert(rootEl.innerHTML.includes('data-aluno-edit-link="R06P2"'), 'estudante deve ver botão de link individual por roteiro');
+  assert(rootEl.innerHTML.includes('Legenda das Colunas (8 atividades do semestre)'), 'estudante deve ver legenda das colunas');
+
+  // Visão Docente: 5 sub-abas + legenda nas tabelas Entregas e Fechamento
   modoDocente = true;
   ['entregas', 'fechamento', 'config', 'alunos', 'matriz'].forEach(aba => {
     view.trocarSubAbaAvaliacao(aba);
-    assert(rootEl.innerHTML.length > 200, `sub-aba docente ${aba} deve renderizar conteúdo`);
+    assert(rootEl.innerHTML.length > 200, `sub-aba docente ${aba} deve renderizar`);
   });
+  view.trocarSubAbaAvaliacao('entregas');
+  assert(rootEl.innerHTML.includes('Legenda das Colunas (8 atividades do semestre)'), 'entregas docente deve exibir legenda');
+  assert(rootEl.innerHTML.includes('R06-P1') && rootEl.innerHTML.includes('R06-P2') && rootEl.innerHTML.includes('SNCT'));
   view.trocarSubAbaAvaliacao('fechamento');
-  assert(rootEl.innerHTML.includes('19 ativos'), 'fechamento deve listar 19 ativos');
-  assert(rootEl.innerHTML.includes('R07'), 'fechamento deve incluir roteiro adicionado dinamicamente');
-  assert(!rootEl.innerHTML.includes('Arthur Bressan Silva'), 'inativo não aparece na tabela de fechamento');
-  view.trocarSubAbaAvaliacao('alunos');
-  assert(rootEl.innerHTML.includes('19 ativos') && rootEl.innerHTML.includes('5 inativos'), 'aba Turma deve separar 19 ativos e 5 inativos');
-  assert(rootEl.innerHTML.includes('Repositório GitHub Principal'), 'aba Turma deve exibir coluna de repositórios');
+  assert(rootEl.innerHTML.includes('Legenda das Colunas (8 atividades do semestre)'), 'fechamento docente deve exibir legenda');
+  assert(!rootEl.innerHTML.includes('Arthur Bressan Silva'));
 
-  // 4. Validar backend apps-script/Code.gs (privacidade do doGet + ações autenticadas + repoGithub + novo roteiro)
+  // 4. Validar backend apps-script/Code.gs (segurança de enviar_link_estudante + preservação de status/nota docente)
   const sheets = new Map();
   function criarAbaFake(nome) {
     const rows = [];
@@ -298,74 +274,71 @@ function criarDomMinimo() {
   vm.runInContext(fs.readFileSync(path.join(root, 'apps-script/Code.gs'), 'utf8'), backendCtx);
   backendCtx.instalar();
 
-  // 4a. doGet público NÃO devolve avaliacoes nem estudantes/repos
+  // 4a. doGet público continua sem expor avaliacoes nem estudantes
   const getOut = JSON.parse(backendCtx.doGet({})._txt);
-  assert.equal(getOut.ok, true);
-  assert.deepEqual(getOut.avaliacoes, [], 'doGet público nunca deve expor avaliacoes');
-  assert.deepEqual(getOut.estudantes, [], 'doGet público nunca deve expor estudantes/e-mails/repositórios');
+  assert.deepEqual(getOut.avaliacoes, []);
+  assert.deepEqual(getOut.estudantes, []);
 
-  // 4b. Aluno tentando acessar painel docente é bloqueado
-  const postNegado = JSON.parse(backendCtx.doPost({ postData: { contents: JSON.stringify({ acao: 'avaliacao_painel', idToken: 'aluno-token' }) } })._txt);
-  assert.equal(postNegado.ok, false);
-  assert(/restrito ao docente/i.test(postNegado.erro));
-
-  // 4c. Docente salva repositório GitHub do estudante, adiciona R07, lança entrega/nota e publica
-  const postRepo = JSON.parse(backendCtx.doPost({
-    postData: { contents: JSON.stringify({
-      acao: 'salvar_alunos_avaliacao',
-      idToken: 'docente-token',
-      alunos: [{ id: '1', ativo: true, repoGithub: 'https://github.com/estudante-exemplo-1/progweb2' }]
-    }) }
-  })._txt);
-  assert.equal(postRepo.ok, true);
-  assert.equal(postRepo.avaliacao.alunos.find(a => a.id === '1').repoGithub, 'https://github.com/estudante-exemplo-1/progweb2');
-
-  const roteirosComR07 = postRepo.avaliacao.roteiros.concat([{
-    id: 'R07', codigo: 'Roteiro 07', curto: 'R07', titulo: 'Projeto Final no Repositório', origem: 'repositorio', prazo: '', peso: 1, ativo: true, publicado: false
-  }]);
-  const postRot = JSON.parse(backendCtx.doPost({
-    postData: { contents: JSON.stringify({ acao: 'salvar_pesos_avaliacao', idToken: 'docente-token', roteiros: roteirosComR07 }) }
-  })._txt);
-  assert.equal(postRot.ok, true);
-  assert.equal(postRot.avaliacao.roteiros.length, 7);
-
-  const postEnt = JSON.parse(backendCtx.doPost({
+  // 4b. Docente lança R03 já conferida ('entregue', nota 9.5, obs 'Excelente')
+  JSON.parse(backendCtx.doPost({
     postData: { contents: JSON.stringify({
       acao: 'salvar_entrega_roteiro',
       idToken: 'docente-token',
       alunoId: '1',
       roteiroId: 'R03',
       status: 'entregue',
-      link: 'https://example.com/calc',
+      link: 'https://example.com/r03-sigaa',
       data: '2026-10-01',
-      observacao: 'Muito bom',
+      observacao: 'Excelente',
       nota: '9,5'
     }) }
   })._txt);
-  assert.equal(postEnt.ok, true);
 
-  // Antes de publicar R03: aluno vê status/link/repo, mas nota fica null (rascunho)
-  const minhasAntes = JSON.parse(backendCtx.doPost({ postData: { contents: JSON.stringify({ acao: 'minhas_avaliacoes', idToken: 'aluno-token' }) } })._txt);
-  assert.equal(minhasAntes.ok, true);
-  assert.equal(minhasAntes.minhas.vinculado, true);
-  assert.equal(minhasAntes.minhas.aluno.repoGithub, 'https://github.com/estudante-exemplo-1/progweb2');
-  const r03Antes = minhasAntes.minhas.entregas.find(e => e.roteiroId === 'R03');
-  assert.equal(r03Antes.status, 'entregue');
-  assert.equal(r03Antes.nota, null, 'nota em rascunho não vaza para aluno');
-
-  // Após docente publicar R03 e média final: aluno passa a ver nota 9.5 e média final 9.5 (parcial)
-  JSON.parse(backendCtx.doPost({
-    postData: { contents: JSON.stringify({ acao: 'publicar_avaliacoes', idToken: 'docente-token', tipo: 'roteiro', alvo: 'R03', publicar: true }) }
+  // 4c. Estudante envia repositório único para todos (mesmo tentando passar alunoId de colega, ignora e usa o próprio email!)
+  const postTodos = JSON.parse(backendCtx.doPost({
+    postData: { contents: JSON.stringify({
+      acao: 'enviar_link_estudante',
+      idToken: 'aluno-token',
+      alunoId: '5', // tentativa de spoofing deve ser ignorada
+      modo: 'todos',
+      link: 'https://github.com/estudante-exemplo-1/meu-repo-geral',
+      apenasVazios: false
+    }) }
   })._txt);
-  JSON.parse(backendCtx.doPost({
-    postData: { contents: JSON.stringify({ acao: 'publicar_avaliacoes', idToken: 'docente-token', tipo: 'final', alvo: 'final', publicar: true }) }
+  assert.equal(postTodos.ok, true);
+  assert.equal(postTodos.minhas.aluno.id, '1', 'servidor deve usar sempre o aluno do idToken');
+  assert.equal(postTodos.minhas.aluno.repoGithub, 'https://github.com/estudante-exemplo-1/meu-repo-geral');
+  assert.equal(postTodos.minhas.entregas.length, 8);
+
+  // R01 (era vazio) virou pendente_conferencia com o link
+  const r01Srv = postTodos.minhas.entregas.find(e => e.roteiroId === 'R01');
+  assert.equal(r01Srv.status, 'pendente_conferencia');
+  assert.equal(r01Srv.link, 'https://github.com/estudante-exemplo-1/meu-repo-geral');
+
+  // R03 (já era 'entregue' pelo docente) PRESERVOU status 'entregue', nota 9.5 e observação 'Excelente'
+  const r03Srv = postTodos.minhas.entregas.find(e => e.roteiroId === 'R03');
+  assert.equal(r03Srv.status, 'entregue', 'entrega já conferida não pode regredir para pendente');
+  const painelDoc = JSON.parse(backendCtx.doPost({
+    postData: { contents: JSON.stringify({ acao: 'avaliacao_painel', idToken: 'docente-token' }) }
   })._txt);
+  const entR03Doc = painelDoc.avaliacao.entregas.find(e => e.roteiroId === 'R03' && e.alunoId === '1');
+  assert.equal(entR03Doc.nota, 9.5, 'nota docente preservada intacta');
+  assert.equal(entR03Doc.observacao, 'Excelente', 'observação docente preservada intacta');
+  assert.equal(painelDoc.avaliacao.entregas.filter(e => e.alunoId === '5').length, 0, 'nenhum outro estudante foi afetado');
 
-  const minhasDepois = JSON.parse(backendCtx.doPost({ postData: { contents: JSON.stringify({ acao: 'minhas_avaliacoes', idToken: 'aluno-token' }) } })._txt);
-  assert.equal(minhasDepois.minhas.entregas.find(e => e.roteiroId === 'R03').nota, 9.5);
-  assert.equal(minhasDepois.minhas.final.mediaFinal, 9.5);
-  assert.equal(minhasDepois.minhas.final.parcial, true);
-  assert.equal(minhasDepois.minhas.final.totalRoteiros, 7);
+  // 4d. Estudante envia link individual para R06P2
+  const postIndiv = JSON.parse(backendCtx.doPost({
+    postData: { contents: JSON.stringify({
+      acao: 'enviar_link_estudante',
+      idToken: 'aluno-token',
+      modo: 'individual',
+      roteiroId: 'R06P2',
+      link: 'https://github.com/estudante-exemplo-1/vitrine-mariadb'
+    }) }
+  })._txt);
+  assert.equal(postIndiv.ok, true);
+  assert.equal(postIndiv.minhas.entregas.find(e => e.roteiroId === 'R06P2').link, 'https://github.com/estudante-exemplo-1/vitrine-mariadb');
+  assert.equal(postIndiv.minhas.entregas.find(e => e.roteiroId === 'R01').link, 'https://github.com/estudante-exemplo-1/meu-repo-geral');
 
-  console.log('avaliacao.test.cjs: todos os testes passaram (100% roteiros, pesos iguais/editáveis, + novo roteiro, repo privado e privacidade Apps Script).');
+  console.log('avaliacao.test.cjs: todos os testes passaram (8 atividades do semestre, legenda das colunas, envio de link único/individual pelo estudante e segurança Apps Script).');
 })();

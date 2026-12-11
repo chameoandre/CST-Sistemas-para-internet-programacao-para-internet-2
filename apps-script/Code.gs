@@ -229,6 +229,9 @@ function instalar() {
 
 function garantirColunasDemandas_(aba) {
   if (!aba || aba.getLastRow() < 1) return;
+  if (aba.getMaxColumns && aba.getMaxColumns() < CAB_DEMANDAS.length) {
+    aba.insertColumnsAfter(aba.getMaxColumns(), CAB_DEMANDAS.length - aba.getMaxColumns());
+  }
   var lastCol = aba.getLastColumn();
   if (lastCol < CAB_DEMANDAS.length) {
     aba.getRange(1, 1, 1, CAB_DEMANDAS.length).setValues([CAB_DEMANDAS]);
@@ -305,6 +308,11 @@ function doPost(e) {
     if (acao === 'minhas_avaliacoes') {
       var uAluno = autenticarGoogle_(req.idToken);
       return jsonResponse(montarMinhasAvaliacoes_(ss, uAluno));
+    }
+
+    if (acao === 'enviar_link_estudante') {
+      var uAlunoLink = autenticarGoogle_(req.idToken);
+      return jsonResponse(enviarLinkEstudantePrivado_(ss, uAlunoLink, req));
     }
 
     if (acao === 'salvar_entrega_roteiro') {
@@ -1730,16 +1738,21 @@ var CAB_AVAL_NOTAS = ['chave', 'aluno_id', 'instrumento', 'nota', 'observacao', 
 var CAB_AVAL_HIST = ['data_hora', 'docente', 'item', 'alvo', 'anterior', 'novo'];
 
 var ROTEIROS_AVAL_PADRAO = [
-  { id: 'R01', codigo: 'Roteiro 01', curto: 'R01', titulo: 'HTML5, CSS3 & Bootstrap 5', origem: 'repositorio', prazo: '', peso: 1, ativo: true, publicado: false },
-  { id: 'R02', codigo: 'Roteiro 02', curto: 'R02', titulo: 'JavaScript Interativo & DOM', origem: 'repositorio', prazo: '', peso: 1, ativo: true, publicado: false },
-  { id: 'R03', codigo: 'Roteiro 03 (Ativ. 1)', curto: 'R03 · SIGAA', titulo: 'Calculadora de Pedidos (Atividade 1 SIGAA)', origem: 'sigaa', prazo: '2026-10-01', peso: 1, ativo: true, publicado: false },
-  { id: 'R04', codigo: 'Roteiro 04', curto: 'R04', titulo: 'Vitrine Comunitária & ES6 Modules', origem: 'repositorio', prazo: '', peso: 1, ativo: true, publicado: false },
-  { id: 'R05', codigo: 'Roteiro 05', curto: 'R05', titulo: 'Fetch API & Flask SQLite', origem: 'repositorio', prazo: '', peso: 1, ativo: true, publicado: false },
-  { id: 'R06', codigo: 'Roteiro 06', curto: 'R06', titulo: 'CRUD com MariaDB & Vitrine', origem: 'repositorio', prazo: '', peso: 1, ativo: true, publicado: false }
+  { id: 'R01', codigo: 'Roteiro 01', curto: 'R01', titulo: 'Bootstrap 5 & Layout Responsivo', descricao: 'Layout mobile-first com grid de 12 colunas, cards modulares e formulários estilizados em Bootstrap 5.', origem: 'repositorio', prazo: '', peso: 1, ativo: true, publicado: false },
+  { id: 'R02', codigo: 'Roteiro 02', curto: 'R02', titulo: 'jQuery, DOM & LocalStorage', descricao: 'Interatividade dinâmica com jQuery, manipulação do DOM, eventos e persistência offline com LocalStorage.', origem: 'repositorio', prazo: '', peso: 1, ativo: true, publicado: false },
+  { id: 'R03', codigo: 'Roteiro 03 (Ativ. 1)', curto: 'R03 · SIGAA', titulo: 'Calculadora de Pedidos (Atividade 1 SIGAA)', descricao: 'Entrega oficial da Atividade 1 no SIGAA: calculadora de lanches com adicionais, moeda BRL (R$) e carrinho persistido.', origem: 'sigaa', prazo: '2026-10-01', peso: 1, ativo: true, publicado: false },
+  { id: 'R04', codigo: 'Roteiro 04', curto: 'R04', titulo: 'Vitrine Comunitária & Módulos ES6', descricao: 'Arquitetura modular em camadas (services, views, utils) com import/export nativo, modais e toasts.', origem: 'repositorio', prazo: '', peso: 1, ativo: true, publicado: false },
+  { id: 'R05', codigo: 'Roteiro 05', curto: 'R05', titulo: 'Fetch API & Backend Flask (SQLite)', descricao: 'Integração assíncrona com Fetch API (async/await), rotas RESTful em Python Flask e persistência em SQLite (vitrine.db).', origem: 'repositorio', prazo: '', peso: 1, ativo: true, publicado: false },
+  { id: 'SNCT', codigo: 'Extensão SNCT', curto: 'SNCT', titulo: 'Produção de Material & Minicursos SNCT', descricao: 'Curricularização da Extensão (40h): frentes de produção (roteiro, starter kit, slides, monitoria), sala no Moodle e oficinas.', origem: 'snct', prazo: '2026-11-03', peso: 1, ativo: true, publicado: false },
+  { id: 'R06P1', codigo: 'Roteiro 06 — Parte 1', curto: 'R06-P1', titulo: 'CRUD Introdutório com MariaDB', descricao: 'Cadastro de categorias com CRUD completo (POST, GET, PUT, DELETE) usando Flask, PyMySQL e MariaDB no XAMPP.', origem: 'repositorio', prazo: '', peso: 1, ativo: true, publicado: false },
+  { id: 'R06P2', codigo: 'Roteiro 06 — Parte 2', curto: 'R06-P2', titulo: 'Vitrine Comunitária no MariaDB', descricao: 'Adaptação da Vitrine Comunitária de SQLite para MariaDB mantendo o contrato REST e tratamento real de falhas.', origem: 'repositorio', prazo: '', peso: 1, ativo: true, publicado: false }
 ];
 
 function garantirColunasEstudantes_(aba) {
   if (!aba || aba.getLastRow() < 1) return;
+  if (aba.getMaxColumns && aba.getMaxColumns() < 7) {
+    aba.insertColumnsAfter(aba.getMaxColumns(), 7 - aba.getMaxColumns());
+  }
   if (aba.getLastColumn() < 7) {
     aba.getRange(1, 7).setValue('repo_github');
   }
@@ -1748,13 +1761,20 @@ function garantirColunasEstudantes_(aba) {
 function normalizarRoteiroAval_(r, idx) {
   var fallback = 'R' + (idx + 1 < 10 ? '0' + (idx + 1) : String(idx + 1));
   var id = String((r && r.id) || fallback).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || fallback;
+  var padrao = null;
+  for (var i = 0; i < ROTEIROS_AVAL_PADRAO.length; i++) {
+    if (ROTEIROS_AVAL_PADRAO[i].id === id) { padrao = ROTEIROS_AVAL_PADRAO[i]; break; }
+  }
   var pesoRaw = r && r.peso !== undefined && r.peso !== null ? Number(String(r.peso).replace(',', '.')) : 1;
+  var origRaw = String((r && r.origem) || (padrao ? padrao.origem : (id === 'R03' ? 'sigaa' : (id === 'SNCT' ? 'snct' : 'repositorio')))).toLowerCase();
+  var origem = origRaw === 'sigaa' ? 'sigaa' : (origRaw === 'snct' ? 'snct' : 'repositorio');
   return {
     id: id,
-    codigo: seguro_((r && r.codigo) || id, 80),
-    curto: seguro_((r && r.curto) || id, 30),
-    titulo: seguro_((r && r.titulo) || '', 160),
-    origem: String((r && r.origem) || (id === 'R03' ? 'sigaa' : 'repositorio')).toLowerCase() === 'sigaa' ? 'sigaa' : 'repositorio',
+    codigo: seguro_((r && r.codigo) || (padrao && padrao.codigo) || id, 80),
+    curto: seguro_((r && r.curto) || (padrao && padrao.curto) || id, 30),
+    titulo: seguro_((r && r.titulo) || (padrao && padrao.titulo) || '', 160),
+    descricao: seguro_((r && r.descricao) || (padrao && padrao.descricao) || '', 300),
+    origem: origem,
     prazo: formatarDataIso_((r && r.prazo) || ''),
     peso: isNaN(pesoRaw) ? 1 : Math.max(0, pesoRaw),
     ativo: r ? (r.ativo !== false && String(r.ativo) !== 'false') : true,
@@ -1841,7 +1861,7 @@ function lerConfigAval_(ss) {
   }
 
   var publicacao = {
-    final: map.pub_final === 'sim'
+    'final': map.pub_final === 'sim'
   };
 
   return { roteiros: roteiros, publicacao: publicacao };
@@ -2016,6 +2036,7 @@ function montarMinhasAvaliacoes_(ss, usuario) {
       codigo: r.codigo,
       curto: r.curto || r.id,
       titulo: r.titulo,
+      descricao: r.descricao || '',
       origem: r.origem || 'repositorio',
       prazo: r.prazo || '',
       peso: peso,
@@ -2030,7 +2051,7 @@ function montarMinhasAvaliacoes_(ss, usuario) {
   });
 
   var finalObj = null;
-  if (cfg.publicacao.final) {
+  if (cfg.publicacao['final']) {
     var mf = pesoUsado > 0 ? arred1Aval_(somaPonderada / pesoUsado) : null;
     finalObj = {
       mediaFinal: mf,
@@ -2054,8 +2075,8 @@ function montarMinhasAvaliacoes_(ss, usuario) {
         ativo: aluno.ativo
       },
       entregas: entregasAluno,
-      finalPublicado: Boolean(cfg.publicacao.final),
-      final: finalObj
+      finalPublicado: Boolean(cfg.publicacao['final']),
+      'final': finalObj
     }
   };
 }
@@ -2297,4 +2318,110 @@ function notificarAvaliacaoIndividualPrivada_(ss, usuario, req) {
   });
   registrarHistAval_(ss, usuario, 'E-mail individual', aluno.nome, '', assunto);
   return { ok: true, enviadoPara: aluno.email };
+}
+
+function enviarLinkEstudantePrivado_(ss, usuario, req) {
+  garantirAbasAvaliacaoPrivadas_(ss);
+  var alunos = lerAlunosPrivados_(ss);
+  var aluno = null;
+  for (var i = 0; i < alunos.length; i++) {
+    if (alunos[i].email && alunos[i].email === usuario.email) {
+      aluno = alunos[i];
+      break;
+    }
+  }
+  if (!aluno) {
+    throw new Error('Seu e-mail Google não está vinculado à turma. Fale com o professor.');
+  }
+
+  var link = seguro_(req.link || '', 500);
+  if (!link || !/^https?:\/\/[^\s<>"']+$/i.test(link)) {
+    throw new Error('Informe uma URL completa começando com https://...');
+  }
+
+  var modo = String(req.modo || 'individual').toLowerCase() === 'todos' ? 'todos' : 'individual';
+  var apenasVazios = Boolean(req.apenasVazios);
+  var cfg = lerConfigAval_(ss);
+  var roteirosAtivos = cfg.roteiros.filter(function (r) { return r.ativo !== false; });
+  var alvos = [];
+
+  if (modo === 'todos') {
+    alvos = roteirosAtivos.map(function (r) { return r.id; });
+  } else {
+    var rotId = String(req.roteiroId || '').trim();
+    var existe = roteirosAtivos.some(function (r) { return r.id === rotId; });
+    if (!existe) throw new Error('Roteiro/atividade inválido ou inativo.');
+    alvos = [rotId];
+  }
+
+  var hojeIso = new Date().toISOString().slice(0, 10);
+  var agora = new Date().toISOString();
+  var trava = LockService.getScriptLock();
+  trava.waitLock(20000);
+  try {
+    // Se envio for repositório único, salva também na coluna repo_github do próprio aluno
+    if (modo === 'todos') {
+      var abaEst = ss.getSheetByName('Estudantes');
+      if (abaEst) {
+        garantirColunasEstudantes_(abaEst);
+        var dadosEst = abaEst.getDataRange().getValues();
+        for (var k = 1; k < dadosEst.length; k++) {
+          if (String(dadosEst[k][0]).trim() === aluno.id) {
+            abaEst.getRange(k + 1, 7).setValue(link);
+            break;
+          }
+        }
+      }
+    }
+
+    var abaEnt = ss.getSheetByName('Aval_Entregas');
+    var dadosEnt = abaEnt.getDataRange().getValues();
+    var atualizados = 0;
+
+    alvos.forEach(function (rId) {
+      var chave = rId + '|' + aluno.id;
+      var linhaIdx = -1;
+      var rowAtual = null;
+      for (var j = 1; j < dadosEnt.length; j++) {
+        if (String(dadosEnt[j][0]) === chave) {
+          linhaIdx = j + 1;
+          rowAtual = dadosEnt[j];
+          break;
+        }
+      }
+
+      if (apenasVazios && rowAtual && String(rowAtual[4] || '').trim()) {
+        return;
+      }
+
+      var statusAtual = rowAtual ? String(rowAtual[3] || '').trim() : '';
+      var novoStatus = (statusAtual === '' || statusAtual === 'nao_entregue') ? 'pendente_conferencia' : statusAtual;
+      var obsDocente = rowAtual ? String(rowAtual[6] || '') : '';
+      var notaDocente = rowAtual ? rowAtual[7] : '';
+      var docenteResp = rowAtual ? String(rowAtual[9] || '') : '';
+
+      var novaLinha = [chave, aluno.id, rId, novoStatus, link, hojeIso, obsDocente, notaDocente, agora, docenteResp];
+      if (linhaIdx > 1) {
+        abaEnt.getRange(linhaIdx, 1, 1, CAB_AVAL_ENTREGAS.length).setValues([novaLinha]);
+        dadosEnt[linhaIdx - 1] = novaLinha;
+      } else {
+        abaEnt.appendRow(novaLinha);
+        dadosEnt.push(novaLinha);
+      }
+      atualizados++;
+    });
+
+    registrarHistAval_(
+      ss,
+      usuario,
+      modo === 'todos' ? 'Link único (estudante)' : ('Link ' + alvos[0] + ' (estudante)'),
+      aluno.nome,
+      '',
+      atualizados + ' atividade(s) · ' + link
+    );
+
+    return montarMinhasAvaliacoes_(ss, usuario);
+  } finally {
+    trava.releaseLock();
+  }
 }
