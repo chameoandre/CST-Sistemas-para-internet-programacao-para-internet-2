@@ -21,8 +21,8 @@ import {
   ORIGENS_ROTEIRO,
   STATUS_ENTREGA_LISTA,
   STATUS_ENTREGA_MAP
-} from "../config/avaliacaoData.js";
-import { MATRIZES_RUBRICA } from "../config/rubricasData.js";
+} from "../config/avaliacaoData.js?v=20261210_aval4";
+import { MATRIZES_RUBRICA } from "../config/rubricasData.js?v=20261210_aval4";
 import {
   obterEstadoDocente,
   obterEstadoAluno,
@@ -51,7 +51,7 @@ import {
   formatarNota,
   campoNota,
   urlSeguraEntrega
-} from "../services/avaliacaoService.js";
+} from "../services/avaliacaoService.js?v=20261210_aval4";
 import { escapeHtml } from "../utils/formatters.js";
 import { showToast } from "../utils/toast.js";
 

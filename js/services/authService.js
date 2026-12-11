@@ -3,7 +3,7 @@
  * Unidade Curricular: Programação para a Internet 2 (IFSC Garopaba)
  */
 
-import { carregarSessaoGoogle, salvarSessaoGoogle, limparSessaoGoogle } from "./storageService.js";
+import { carregarSessaoGoogle, salvarSessaoGoogle, limparSessaoGoogle } from "./storageService.js?v=20261210_aval4";
 import { showToast } from "../utils/toast.js";
 
 let usuarioLogado = null;

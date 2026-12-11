@@ -3,16 +3,16 @@
  * Unidade Curricular: Programação para a Internet 2 (IFSC Garopaba)
  */
 
-import * as Constants from "./config/constants.js";
-import * as Rubricas from "./config/rubricasData.js";
+import * as Constants from "./config/constants.js?v=20261210_aval4";
+import * as Rubricas from "./config/rubricasData.js?v=20261210_aval4";
 import * as Formatters from "./utils/formatters.js";
 import * as Toast from "./utils/toast.js";
-import * as StorageService from "./services/storageService.js";
-import * as ApiService from "./services/apiService.js";
-import * as AuthService from "./services/authService.js";
+import * as StorageService from "./services/storageService.js?v=20261210_aval4";
+import * as ApiService from "./services/apiService.js?v=20261210_aval4";
+import * as AuthService from "./services/authService.js?v=20261210_aval4";
 import * as NavigationView from "./views/navigationView.js";
 import * as SnctView from "./views/snctView.js";
-import * as RubricasView from "./views/rubricasView.js";
+import * as RubricasView from "./views/rubricasView.js?v=20261210_aval4";
 import * as DemandasView from "./views/demandasView.js";
 import { inicializarCronograma, receberAtualizacaoCronograma, atualizarControlesCronograma }
   from "./views/cronogramaView.js?v=20261130_sigaa";
@@ -22,8 +22,8 @@ import {
   atualizarAbaAvaliacao,
   trocarSubAbaAvaliacao,
   renderizarAbaAvaliacao
-} from "./views/avaliacaoView.js?v=20261210_aval3";
-import { gerarTSVSigaa, obterEstadoDocente } from "./services/avaliacaoService.js?v=20261210_aval3";
+} from "./views/avaliacaoView.js?v=20261210_aval4";
+import { gerarTSVSigaa, obterEstadoDocente } from "./services/avaliacaoService.js?v=20261210_aval4";
 
 
 // Exportação no namespace window.ProgWeb2
@@ -1137,7 +1137,7 @@ window.ProgWeb2 = {
       { id: 'tab-mural', nome: '4. Mural de Recados', icone: 'bi bi-chat-quote-fill', cor: 'text-warning', grupo: 'Comunicação & Equipes', descricao: 'Mural de comunicados oficiais e recados colaborativos das frentes', padrao: true, fixo: false },
       { id: 'tab-demandas', nome: '5. Demandas & Checkpoints', icone: 'fa-solid fa-list-check', cor: 'text-primary', grupo: 'Extensão & Entregas', descricao: 'Gestão ágil de sprints, entregas de laboratório e checkpoints', padrao: true, fixo: false },
       { id: 'tab-raio-x', nome: '0. Raio-X & Panorama Geral', icone: 'bi bi-speedometer2', cor: 'text-primary', grupo: 'Visão Geral', descricao: 'Panorama conceitual, arquitetura em camadas e objetivos da UC', padrao: false, fixo: false },
-      { id: 'tab-avaliacao', nome: '6. Sistema Avaliativo & Rubricas', icone: 'bi bi-calculator-fill', cor: 'text-warning', grupo: 'Avaliação & PPC', descricao: 'Roteiros implementados, entregas SIGAA/GitHub, rubricas e fechamento SIGAA', padrao: false, fixo: false },
+      { id: 'tab-avaliacao', nome: '6. Avaliação/Entregas & Rubricas', icone: 'bi bi-calculator-fill', cor: 'text-warning', grupo: 'Avaliação & PPC', descricao: 'Roteiros implementados, entregas SIGAA/GitHub, rubricas e fechamento SIGAA', padrao: false, fixo: false },
       { id: 'tab-ementa', nome: '7. Ementa Oficial & PPC', icone: 'bi bi-book-half', cor: 'text-secondary', grupo: 'Avaliação & PPC', descricao: 'Conteúdo programático formal e bibliografia básica/complementar', padrao: false, fixo: false },
       { id: 'tab-sigaa', nome: '8. Central de Tarefas no SIGAA', icone: 'bi bi-mortarboard-fill', cor: 'text-primary', grupo: 'Avaliação & PPC', descricao: 'Controle de prazos e sincronização de envios no SIGAA', padrao: false, fixo: false }
     ];

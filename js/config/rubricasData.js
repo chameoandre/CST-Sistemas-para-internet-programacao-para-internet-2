@@ -3,7 +3,7 @@
  * Instrumentos A2 (SNCT), A3 (Vitrine Full-stack) e A4 (Roteiros Práticos)
  * Unidade Curricular: Programação para a Internet 2 (IFSC Garopaba)
  */
-import { DEMANDAS_INICIAIS } from "./constants.js";
+import { DEMANDAS_INICIAIS } from "./constants.js?v=20261210_aval4";
 
 export const MATRIZES_RUBRICA = {
       // 1. INSTRUMENTO A2: MINICURSO & OFICINAS DA SNCT (Curricularização da Extensão Universitária)

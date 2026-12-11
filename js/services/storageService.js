@@ -17,7 +17,7 @@ import {
   IDS_ESTUDANTES_INATIVOS_SIGAA,
   OFICINAS_PADRAO_SNCT,
   DEMANDAS_PADRAO_SNCT
-} from "../config/constants.js";
+} from "../config/constants.js?v=20261210_aval4";
 import { normalizarPrazo } from "../utils/formatters.js";
 
 // --- DEMANDAS GERAIS & CHECKPOINTS ---

@@ -16,10 +16,10 @@ import {
   ROTEIROS_ENTREGA_PADRAO,
   PUBLICACAO_PADRAO,
   STATUS_ENTREGA_MAP
-} from "../config/avaliacaoData.js";
-import { ESTUDANTES_PADRAO, IDS_ESTUDANTES_INATIVOS_SIGAA } from "../config/constants.js";
-import { chamarApiAutenticada } from "./apiService.js";
-import { obterIdTokenGoogle, removerAcentos } from "./authService.js";
+} from "../config/avaliacaoData.js?v=20261210_aval4";
+import { ESTUDANTES_PADRAO, IDS_ESTUDANTES_INATIVOS_SIGAA } from "../config/constants.js?v=20261210_aval4";
+import { chamarApiAutenticada } from "./apiService.js?v=20261210_aval4";
+import { obterIdTokenGoogle, removerAcentos } from "./authService.js?v=20261210_aval4";
 
 const SESSION_PREVIEW_KEY = 'progweb2_avaliacao_preview_docente_v3';
 

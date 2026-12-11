@@ -4,7 +4,7 @@
  */
 
 import { showToast } from "../utils/toast.js";
-import { obterIdTokenGoogle } from "./authService.js";
+import { obterIdTokenGoogle } from "./authService.js?v=20261210_aval4";
 
 function obterTokenSessaoAtual() {
   const token = obterIdTokenGoogle();
