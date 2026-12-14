@@ -7366,7 +7366,16 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
                 mudouDemandas = true;
               }
               if (rem.entregas && typeof rem.entregas === 'object' && Object.keys(rem.entregas).length > 0) {
-                const mescladas = { ...(demandasApp[idx].entregas || {}), ...rem.entregas };
+                // A leitura pública não traz links: preserva o link já conhecido neste navegador.
+                const locais = demandasApp[idx].entregas || {};
+                const mescladas = { ...locais };
+                Object.keys(rem.entregas).forEach(ch => {
+                  const entRem = rem.entregas[ch] || {};
+                  const entLocal = locais[ch] || {};
+                  const junta = { ...entLocal, ...entRem };
+                  if (!entRem.link && entLocal.link && entRem.entregue !== false) junta.link = entLocal.link;
+                  mescladas[ch] = junta;
+                });
                 if (JSON.stringify(demandasApp[idx].entregas || {}) !== JSON.stringify(mescladas)) {
                   demandasApp[idx].entregas = mescladas;
                   mudouDemandas = true;
@@ -7400,6 +7409,8 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
             }
           });
 
+          carregarLinksEntregasDocente();
+
           // Reconciliação: se houver entregas locais registradas no navegador que ainda não constam na planilha remota, envia para a planilha
           demandasApp.forEach(dLocal => {
             if (!dLocal || !dLocal.id || !dLocal.entregas || typeof dLocal.entregas !== 'object') return;
@@ -7411,7 +7422,7 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
               // Para DEM-SNCT-01, só envia se tiver link ou se a demanda já existir sem essa chave
               if (dLocal.id === 'DEM-SNCT-01' && !entLocal.link && !rem) return false;
               const entRem = entregasRem[ch];
-              return !entRem || !entRem.entregue || (entLocal.link && !entRem.link);
+              return !entRem || !entRem.entregue || (entLocal.link && !entRem.link && !entRem.temLink);
             });
 
             if (chavesPendentes.length > 0) {
@@ -7888,6 +7899,37 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
     // =========================================================================
     // NAVEGAÇÃO ENTRE ABAS
     // =========================================================================
+    // Links das entregas (repositórios) só chegam ao docente autenticado com Google.
+    let ultimaBuscaLinksDocente = 0;
+    async function carregarLinksEntregasDocente() {
+      if (!document.body.classList.contains('modo-docente-ativo') || !ehModoDocenteAutorizado()) return;
+      if (Date.now() - ultimaBuscaLinksDocente < 60000) return;
+      ultimaBuscaLinksDocente = Date.now();
+      try {
+        const resp = await ApiService.chamarApiAutenticada('demandas_docente', {});
+        let mudou = false;
+        (resp.demandas || []).forEach(rem => {
+          if (!rem || !rem.entregas) return;
+          const d = demandasApp.find(x => String(x.id).toUpperCase() === String(rem.id).toUpperCase());
+          if (!d) return;
+          d.entregas = d.entregas || {};
+          Object.keys(rem.entregas).forEach(ch => {
+            const entRem = rem.entregas[ch] || {};
+            if (JSON.stringify(d.entregas[ch] || {}) !== JSON.stringify({ ...(d.entregas[ch] || {}), ...entRem })) {
+              d.entregas[ch] = { ...(d.entregas[ch] || {}), ...entRem };
+              mudou = true;
+            }
+          });
+        });
+        if (mudou) {
+          salvarDadosDemandas();
+          renderizarDemandas();
+        }
+      } catch (e) {
+        console.warn('Links das entregas não carregados (faça login Google como docente):', e.message || e);
+      }
+    }
+
     // Link direto para a entrega final (#entrega-github): abre a aba Demandas e destaca o card.
     function irParaEntregaGithub() {
       filtroAtualDemandas = 'todas';

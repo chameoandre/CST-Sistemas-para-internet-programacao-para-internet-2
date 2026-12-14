@@ -305,6 +305,12 @@ function doPost(e) {
       return jsonResponse(montarPainelAvaliacaoDocente_(ss));
     }
 
+    if (acao === 'demandas_docente') {
+      var uDocDem = autenticarGoogle_(req.idToken);
+      exigirDocente_(uDocDem);
+      return jsonResponse({ ok: true, demandas: lerDemandasPublicas_(ss, true) });
+    }
+
     if (acao === 'minhas_avaliacoes') {
       var uAluno = autenticarGoogle_(req.idToken);
       return jsonResponse(montarMinhasAvaliacoes_(ss, uAluno, req.matricula || ''));
@@ -688,7 +694,16 @@ function criarOuSalvarDemanda_(ss, body) {
     try { entregasAntigas = JSON.parse(String(dados[linhaExistente - 1][16] || '{}')) || {}; } catch (eM) { entregasAntigas = {}; }
     var entregasRecebidas = {};
     try { entregasRecebidas = JSON.parse(entregasJson) || {}; } catch (eR) { entregasRecebidas = {}; }
-    Object.keys(entregasRecebidas).forEach(function (ch) { entregasAntigas[ch] = entregasRecebidas[ch]; });
+    Object.keys(entregasRecebidas).forEach(function (ch) {
+      var nova = entregasRecebidas[ch] || {};
+      var antiga = entregasAntigas[ch] || {};
+      delete nova.temLink;
+      if (nova.entregue !== false && !nova.link && antiga.link) {
+        nova.link = antiga.link;
+        if (!nova.dataEntrega && antiga.dataEntrega) nova.dataEntrega = antiga.dataEntrega;
+      }
+      entregasAntigas[ch] = nova;
+    });
     linhaValores[16] = JSON.stringify(entregasAntigas);
     aba.getRange(linhaExistente, 1, 1, CAB_DEMANDAS.length).setValues([linhaValores]);
   } else {
@@ -1004,7 +1019,9 @@ function removerDemanda_(ss, body) {
   return { ok: true };
 }
 
-function lerDemandasPublicas_(ss) {
+// incluirLinks = true só na ação autenticada do docente (demandas_docente).
+// Na leitura pública, as entregas saem sem link, observação, evidência e dados pessoais do autor.
+function lerDemandasPublicas_(ss, incluirLinks) {
   var aba = ss.getSheetByName('Demandas');
   if (!aba || aba.getLastRow() < 2) return [];
   garantirColunasDemandas_(aba);
@@ -1017,6 +1034,19 @@ function lerDemandasPublicas_(ss) {
     var entregas = {};
     try { atrib = JSON.parse(String(dados[i][15] || '{}')); } catch (e) { atrib = {}; }
     try { entregas = JSON.parse(String(dados[i][16] || '{}')); } catch (e) { entregas = {}; }
+    if (!incluirLinks) {
+      var entregasPublicas = {};
+      Object.keys(entregas).forEach(function (ch) {
+        var ent = entregas[ch] || {};
+        entregasPublicas[ch] = {
+          entregue: ent.entregue !== false,
+          dataEntrega: ent.dataEntrega || '',
+          registradoPor: ent.registradoPor || '',
+          temLink: Boolean(ent.link)
+        };
+      });
+      entregas = entregasPublicas;
+    }
 
     list.push({
       id: String(dados[i][0]),
@@ -1031,7 +1061,7 @@ function lerDemandasPublicas_(ss) {
       status: String(dados[i][8] || 'pendente'),
       concluida: String(dados[i][8] || '') === 'concluida',
       concluidaEm: String(dados[i][9] || ''),
-      evidencia: String(dados[i][10] || ''),
+      evidencia: incluirLinks ? String(dados[i][10] || '') : '',
       concluidaPor: String(dados[i][11] || ''),
       pontos: parseFloat(String(dados[i][12] || '10').replace(',', '.')) || 10.0,
       criterios: String(dados[i][13] || '').split('\n').map(function(s) { return s.trim(); }).filter(Boolean),
@@ -1045,8 +1075,8 @@ function lerDemandasPublicas_(ss) {
       tipo: atrib.tipo || '',
       origem: atrib.origem || '',
       autorNome: atrib.autorNome || '',
-      autorEmail: atrib.autorEmail || '',
-      autorMatricula: atrib.autorMatricula || '',
+      autorEmail: incluirLinks ? (atrib.autorEmail || '') : '',
+      autorMatricula: incluirLinks ? (atrib.autorMatricula || '') : '',
       dataEnvio: atrib.dataEnvio || '',
       entregas: entregas
     });
@@ -2650,4 +2680,10 @@ function removerAvisoDirecionadoPrivado_(ss, usuario, req) {
   } finally {
     trava.releaseLock();
   }
+}
+
+// Executar uma vez no editor para conceder a permissão de serviço externo (UrlFetchApp),
+// usada na validação do login Google. Depois: Implantar > Gerenciar implantações > Nova versão.
+function autorizarAcessoExterno() {
+  UrlFetchApp.fetch('https://www.google.com');
 }
