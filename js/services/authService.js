@@ -3,7 +3,7 @@
  * Unidade Curricular: Programação para a Internet 2 (IFSC Garopaba)
  */
 
-import { carregarSessaoGoogle, salvarSessaoGoogle, limparSessaoGoogle } from "./storageService.js?v=20261210_aval4";
+import { carregarSessaoGoogle, salvarSessaoGoogle, limparSessaoGoogle } from "./storageService.js?v=20261211_aval6";
 import { showToast } from "../utils/toast.js";
 
 let usuarioLogado = null;
@@ -71,14 +71,16 @@ export function localizarEstudanteNoRoster(termoOuEmail, nomeGoogle = '', alunos
 }
 
 export function obterUsuarioLogadoGoogle() {
-  if (!usuarioLogado) {
-    usuarioLogado = carregarSessaoGoogle();
+  const salvo = carregarSessaoGoogle();
+  if (salvo) {
+    usuarioLogado = salvo;
+    return usuarioLogado;
   }
   return usuarioLogado;
 }
 
 export function obterIdTokenGoogle() {
-  const sessao = obterUsuarioLogadoGoogle() || carregarSessaoGoogle();
+  const sessao = carregarSessaoGoogle() || usuarioLogado;
   if (!sessao || !sessao.idToken) return '';
   if (sessao.tokenExp && Number(sessao.tokenExp) * 1000 < Date.now() + 15000) {
     return '';

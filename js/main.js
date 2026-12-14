@@ -3,20 +3,20 @@
  * Unidade Curricular: Programação para a Internet 2 (IFSC Garopaba)
  */
 
-import * as Constants from "./config/constants.js?v=20261210_aval4";
-import * as Rubricas from "./config/rubricasData.js?v=20261210_aval4";
-import * as AvaliacaoData from "./config/avaliacaoData.js?v=20261210_aval4";
+import * as Constants from "./config/constants.js?v=20261211_aval6";
+import * as Rubricas from "./config/rubricasData.js?v=20261211_aval6";
+import * as AvaliacaoData from "./config/avaliacaoData.js?v=20261211_aval6";
 import * as Formatters from "./utils/formatters.js";
 import * as Toast from "./utils/toast.js";
-import * as StorageService from "./services/storageService.js?v=20261210_aval4";
-import * as ApiService from "./services/apiService.js?v=20261210_aval4";
-import * as AuthService from "./services/authService.js?v=20261210_aval4";
-import * as AvaliacaoService from "./services/avaliacaoService.js?v=20261210_aval4";
+import * as StorageService from "./services/storageService.js?v=20261211_aval6";
+import * as ApiService from "./services/apiService.js?v=20261211_aval6";
+import * as AuthService from "./services/authService.js?v=20261211_aval6";
+import * as AvaliacaoService from "./services/avaliacaoService.js?v=20261211_aval6";
 import * as NavigationView from "./views/navigationView.js";
 import * as SnctView from "./views/snctView.js";
-import * as RubricasView from "./views/rubricasView.js?v=20261210_aval4";
+import * as RubricasView from "./views/rubricasView.js?v=20261211_aval6";
 import * as DemandasView from "./views/demandasView.js";
-import * as AvaliacaoView from "./views/avaliacaoView.js?v=20261210_aval4";
+import * as AvaliacaoView from "./views/avaliacaoView.js?v=20261211_aval6";
 
 // Integração unificada no namespace global:
 window.ProgWeb2 = {

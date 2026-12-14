@@ -16,10 +16,10 @@ import {
   ROTEIROS_ENTREGA_PADRAO,
   PUBLICACAO_PADRAO,
   STATUS_ENTREGA_MAP
-} from "../config/avaliacaoData.js?v=20261210_aval4";
-import { ESTUDANTES_PADRAO, IDS_ESTUDANTES_INATIVOS_SIGAA } from "../config/constants.js?v=20261210_aval4";
-import { chamarApiAutenticada } from "./apiService.js?v=20261210_aval4";
-import { obterIdTokenGoogle, removerAcentos } from "./authService.js?v=20261210_aval4";
+} from "../config/avaliacaoData.js?v=20261211_aval6";
+import { ESTUDANTES_PADRAO, IDS_ESTUDANTES_INATIVOS_SIGAA } from "../config/constants.js?v=20261211_aval6";
+import { chamarApiAutenticada } from "./apiService.js?v=20261211_aval6";
+import { obterIdTokenGoogle, removerAcentos } from "./authService.js?v=20261211_aval6";
 
 const SESSION_PREVIEW_KEY = 'progweb2_avaliacao_preview_docente_v3';
 
@@ -132,6 +132,8 @@ export function criarEstadoInicial(alunosBase = null) {
     publicacao: { ...PUBLICACAO_PADRAO },
     entregas: {},   // chave `${roteiroId}|${alunoId}`
     alunos,
+    avisos: [],
+    vistos: [],
     historico: []
   };
 }
@@ -172,6 +174,8 @@ function carregarPreviewSession(alunosBase) {
             ativo: a.ativo !== false
           }))
         : base.alunos,
+      avisos: Array.isArray(parsed.avisos) ? parsed.avisos : [],
+      vistos: Array.isArray(parsed.vistos) ? parsed.vistos : [],
       historico: Array.isArray(parsed.historico) ? parsed.historico : []
     };
   } catch (_) {
@@ -241,6 +245,8 @@ function mesclarEstadoServidor(payload, alunosBase) {
     },
     entregas: entregasMap,
     alunos: alunosSrv,
+    avisos: Array.isArray(srv.avisos) ? srv.avisos : [],
+    vistos: Array.isArray(srv.vistos) ? srv.vistos : [],
     historico: Array.isArray(srv.historico) ? srv.historico : []
   };
 }
@@ -405,18 +411,13 @@ export function gerarCSVSigaa(state = estadoDocente) {
 // COMUNICAÇÃO AUTENTICADA COM APPS SCRIPT (COM FALLBACK SEGURO EM SESSÃO)
 // ============================================================================
 
-function registrarHistoricoLocal(item, alvo, de, para, autor = 'Docente (sessão local)') {
-  estadoDocente.historico.unshift({
-    data: new Date().toISOString(),
-    docente: autor,
-    item,
-    alvo,
-    de: String(de !== undefined && de !== null ? de : ''),
-    para: String(para !== undefined && para !== null ? para : '')
-  });
-  if (estadoDocente.historico.length > 100) {
-    estadoDocente.historico = estadoDocente.historico.slice(0, 100);
+function exigirSessaoGoogleOnline(papel = 'docente') {
+  const token = obterIdTokenGoogle();
+  if (!token) {
+    const quem = papel === 'estudante' ? 'sua conta Google' : 'sua conta Google docente';
+    throw new Error(`Sessão Google não autenticada ou expirada. Clique em "Entrar com Google" com ${quem} para gravar na planilha online.`);
   }
+  return token;
 }
 
 export async function carregarPainelDocente(alunosBase = null) {
@@ -431,7 +432,7 @@ export async function carregarPainelDocente(alunosBase = null) {
       const prev = carregarPreviewSession(alunosBase) || criarEstadoInicial(alunosBase);
       prev.conectadoNuvem = false;
       prev.fonte = 'local';
-      prev.avisoConexao = err.message || 'Apps Script ainda não atualizado para o módulo de avaliações.';
+      prev.avisoConexao = err.message || 'Falha ao conectar à planilha online no Apps Script.';
       estadoDocente = prev;
       return estadoDocente;
     }
@@ -440,102 +441,39 @@ export async function carregarPainelDocente(alunosBase = null) {
   const prev = carregarPreviewSession(alunosBase) || criarEstadoInicial(alunosBase);
   prev.conectadoNuvem = false;
   prev.fonte = 'local';
-  prev.avisoConexao = 'Faça login com sua conta Google docente para ler e gravar na planilha privada.';
+  prev.avisoConexao = 'Faça login com sua conta Google docente para ler e gravar diretamente na planilha online.';
   estadoDocente = prev;
   return estadoDocente;
 }
 
 export async function carregarMinhasAvaliacoes(usuarioAtual = null) {
   const token = obterIdTokenGoogle();
-  if (token) {
-    try {
-      const resp = await chamarApiAutenticada('minhas_avaliacoes', {});
-      estadoAluno = {
-        conectadoNuvem: true,
-        ...(resp.minhas || resp)
-      };
-      return estadoAluno;
-    } catch (err) {
-      const prev = carregarPreviewSession();
-      if (prev && usuarioAtual && (usuarioAtual.alunoId || usuarioAtual.email)) {
-        estadoAluno = montarVisaoAlunoLocal(prev, usuarioAtual, err.message);
-        return estadoAluno;
-      }
-      estadoAluno = {
-        conectadoNuvem: false,
-        vinculado: false,
-        erro: err.message || 'Não foi possível consultar suas avaliações no servidor.'
-      };
-      return estadoAluno;
-    }
-  }
-
-  const prev = carregarPreviewSession();
-  if (prev && usuarioAtual && (usuarioAtual.alunoId || usuarioAtual.email)) {
-    estadoAluno = montarVisaoAlunoLocal(prev, usuarioAtual, 'Modo de pré-visualização local (faça login Google para consultar a planilha oficial).');
+  if (!token) {
+    estadoAluno = {
+      conectadoNuvem: false,
+      vinculado: false,
+      precisaLogin: true,
+      sessaoExpirada: Boolean(usuarioAtual && (usuarioAtual.email || usuarioAtual.alunoId))
+    };
     return estadoAluno;
   }
 
-  estadoAluno = { conectadoNuvem: false, vinculado: false, precisaLogin: true };
-  return estadoAluno;
-}
-
-function montarVisaoAlunoLocal(state, usuarioAtual, aviso) {
-  const emailLow = String(usuarioAtual.email || '').toLowerCase().trim();
-  const aluno = (state.alunos || []).find(a =>
-    (usuarioAtual.alunoId && String(a.id) === String(usuarioAtual.alunoId)) ||
-    (emailLow && a.email === emailLow)
-  );
-  if (!aluno) return { conectadoNuvem: false, vinculado: false, aviso };
-
-  const calc = calcularFechamentoEstudante(aluno, state);
-  const rotsAtivos = obterRoteirosAtivos(state);
-  const somaPesos = rotsAtivos.reduce((t, r) => t + (Number(r.peso) || 0), 0);
-
-  const entregasAluno = rotsAtivos.map(r => {
-    const ent = state.entregas[`${r.id}|${aluno.id}`] || null;
-    const peso = Number(r.peso) || 0;
-    return {
-      roteiroId: r.id,
-      codigo: r.codigo,
-      curto: r.curto,
-      titulo: r.titulo,
-      descricao: r.descricao || '',
-      origem: r.origem || 'repositorio',
-      prazo: r.prazo,
-      peso,
-      percentual: somaPesos > 0 ? Math.round((peso / somaPesos) * 100) : 0,
-      publicado: Boolean(r.publicado),
-      status: ent ? ent.status : '',
-      link: ent ? ent.link : '',
-      data: ent ? ent.data : '',
-      observacao: r.publicado && ent ? ent.observacao : '',
-      nota: r.publicado && ent ? ent.nota : null
+  try {
+    const matricula = usuarioAtual && usuarioAtual.matricula ? String(usuarioAtual.matricula) : '';
+    const resp = await chamarApiAutenticada('minhas_avaliacoes', { matricula });
+    estadoAluno = {
+      conectadoNuvem: true,
+      ...(resp.minhas || resp)
     };
-  });
-
-  return {
-    conectadoNuvem: false,
-    aviso,
-    vinculado: true,
-    aluno: {
-      id: aluno.id,
-      nome: aluno.nome,
-      matricula: aluno.matricula,
-      repoGithub: aluno.repoGithub || '',
-      ativo: aluno.ativo
-    },
-    entregas: entregasAluno,
-    finalPublicado: Boolean(state.publicacao && state.publicacao.final),
-    final: state.publicacao && state.publicacao.final ? {
-      mediaFinal: calc.mediaFinal,
-      parcial: calc.parcial,
-      situacao: calc.situacao,
-      avaliados: calc.avaliados,
-      totalRoteiros: calc.totalRoteiros,
-      faltando: calc.faltando
-    } : null
-  };
+    return estadoAluno;
+  } catch (err) {
+    estadoAluno = {
+      conectadoNuvem: false,
+      vinculado: false,
+      erro: err.message || 'Não foi possível consultar suas entregas na planilha online.'
+    };
+    return estadoAluno;
+  }
 }
 
 export async function salvarEntregaRoteiro(dados) {
@@ -559,35 +497,9 @@ export async function salvarEntregaRoteiro(dados) {
     throw new Error('Nota inválida. Use um valor entre 0,0 e 10,0.');
   }
 
-  const chave = `${roteiroId}|${alunoId}`;
-  const ant = estadoDocente.entregas[chave];
-  const novoReg = {
-    roteiroId,
-    alunoId,
-    status: payload.status,
-    link: payload.link,
-    data: payload.data,
-    observacao: payload.observacao,
-    nota: notaNum,
-    atualizadoEm: new Date().toISOString(),
-    docente: 'Docente'
-  };
-
-  if (obterIdTokenGoogle() && estadoDocente.conectadoNuvem) {
-    const resp = await chamarApiAutenticada('salvar_entrega_roteiro', payload);
-    estadoDocente = mesclarEstadoServidor(resp, estadoDocente.alunos);
-    salvarPreviewSession(estadoDocente);
-    return estadoDocente;
-  }
-
-  estadoDocente.entregas[chave] = novoReg;
-  const al = estadoDocente.alunos.find(a => a.id === alunoId);
-  registrarHistoricoLocal(
-    `Entrega ${roteiroId}`,
-    al ? al.nome : alunoId,
-    ant ? `${ant.status || 'em aberto'} (${formatarNota(ant.nota)})` : 'em aberto',
-    `${novoReg.status || 'em aberto'} (${formatarNota(novoReg.nota)})`
-  );
+  exigirSessaoGoogleOnline('docente');
+  const resp = await chamarApiAutenticada('salvar_entrega_roteiro', payload);
+  estadoDocente = mesclarEstadoServidor(resp, estadoDocente.alunos);
   salvarPreviewSession(estadoDocente);
   return estadoDocente;
 }
@@ -606,30 +518,12 @@ export async function importarEntregasLote(roteiroId, itens) {
     nota: it.nota === '' || it.nota === null || it.nota === undefined ? '' : String(it.nota).trim()
   }));
 
-  if (obterIdTokenGoogle() && estadoDocente.conectadoNuvem) {
-    const resp = await chamarApiAutenticada('importar_entregas_lote', {
-      roteiroId,
-      entregas: normalizados
-    });
-    estadoDocente = mesclarEstadoServidor(resp, estadoDocente.alunos);
-    salvarPreviewSession(estadoDocente);
-    return { estado: estadoDocente, total: normalizados.length };
-  }
-
-  normalizados.forEach(p => {
-    estadoDocente.entregas[`${p.roteiroId}|${p.alunoId}`] = {
-      roteiroId: p.roteiroId,
-      alunoId: p.alunoId,
-      status: p.status,
-      link: p.link,
-      data: p.data,
-      observacao: p.observacao,
-      nota: parseNota(p.nota),
-      atualizadoEm: new Date().toISOString(),
-      docente: 'Docente'
-    };
+  exigirSessaoGoogleOnline('docente');
+  const resp = await chamarApiAutenticada('importar_entregas_lote', {
+    roteiroId,
+    entregas: normalizados
   });
-  registrarHistoricoLocal(`Importação em lote (${roteiroId})`, `${normalizados.length} estudantes`, '', `${normalizados.length} registro(s)`);
+  estadoDocente = mesclarEstadoServidor(resp, estadoDocente.alunos);
   salvarPreviewSession(estadoDocente);
   return { estado: estadoDocente, total: normalizados.length };
 }
@@ -654,16 +548,9 @@ export async function salvarRoteirosAvaliacao(roteiros) {
     throw new Error('Pelo menos um roteiro ativo precisa ter peso maior que zero.');
   }
 
-  if (obterIdTokenGoogle() && estadoDocente.conectadoNuvem) {
-    const resp = await chamarApiAutenticada('salvar_pesos_avaliacao', { roteiros: rots });
-    estadoDocente = mesclarEstadoServidor(resp, estadoDocente.alunos);
-    salvarPreviewSession(estadoDocente);
-    return estadoDocente;
-  }
-
-  const antes = `${estadoDocente.roteiros.length} roteiros`;
-  estadoDocente.roteiros = rots;
-  registrarHistoricoLocal('Roteiros & Pesos', 'Configuração', antes, `${rots.filter(r => r.ativo).length} ativos (soma pesos: ${somaAtivos})`);
+  exigirSessaoGoogleOnline('docente');
+  const resp = await chamarApiAutenticada('salvar_pesos_avaliacao', { roteiros: rots });
+  estadoDocente = mesclarEstadoServidor(resp, estadoDocente.alunos);
   salvarPreviewSession(estadoDocente);
   return estadoDocente;
 }
@@ -727,82 +614,19 @@ export async function enviarLinkEntregaEstudante({ modo = 'individual', roteiroI
     throw new Error('Selecione o roteiro/atividade para enviar o link.');
   }
 
-  const token = obterIdTokenGoogle();
-  if (token) {
-    try {
-      const resp = await chamarApiAutenticada('enviar_link_estudante', {
-        modo: modoNorm,
-        roteiroId: String(roteiroId || '').trim(),
-        link: urlLimpa,
-        apenasVazios: Boolean(apenasVazios)
-      });
-      estadoAluno = {
-        conectadoNuvem: true,
-        ...(resp.minhas || resp)
-      };
-      return estadoAluno;
-    } catch (err) {
-      if (!usuarioAtual) throw err;
-      // Continua para pré-visualização local apenas se o Apps Script ainda não tiver a ação
-      if (!/desconhecida|inv[áa]lida|offline/i.test(String(err.message || ''))) {
-        throw err;
-      }
-    }
-  }
-
-  // Fallback seguro apenas para pré-visualização local (nunca altera nota nem observação docente)
-  const prev = carregarPreviewSession() || estadoDocente;
-  const emailLow = String((usuarioAtual && usuarioAtual.email) || '').toLowerCase().trim();
-  const aluno = (prev.alunos || []).find(a =>
-    (usuarioAtual && usuarioAtual.alunoId && String(a.id) === String(usuarioAtual.alunoId)) ||
-    (emailLow && a.email === emailLow)
-  );
-  if (!aluno) {
-    throw new Error('Faça login com sua conta Google institucional para enviar o link do seu repositório.');
-  }
-
-  const hojeIso = new Date().toISOString().slice(0, 10);
-  const atualizarUma = (rotId) => {
-    const chave = `${rotId}|${aluno.id}`;
-    const ant = prev.entregas[chave] || {
-      roteiroId: rotId,
-      alunoId: aluno.id,
-      status: '',
-      link: '',
-      data: '',
-      observacao: '',
-      nota: null
-    };
-    if (apenasVazios && ant.link) return;
-    const statusAtual = normalizarStatusEntrega(ant.status);
-    const novoStatus = (statusAtual === '' || statusAtual === 'nao_entregue')
-      ? 'pendente_conferencia'
-      : statusAtual;
-    prev.entregas[chave] = {
-      ...ant,
-      roteiroId: rotId,
-      alunoId: aluno.id,
-      status: novoStatus,
-      link: urlLimpa,
-      data: hojeIso,
-      atualizadoEm: new Date().toISOString()
-    };
+  exigirSessaoGoogleOnline('estudante');
+  const matricula = usuarioAtual && usuarioAtual.matricula ? String(usuarioAtual.matricula) : '';
+  const resp = await chamarApiAutenticada('enviar_link_estudante', {
+    modo: modoNorm,
+    roteiroId: String(roteiroId || '').trim(),
+    link: urlLimpa,
+    apenasVazios: Boolean(apenasVazios),
+    matricula
+  });
+  estadoAluno = {
+    conectadoNuvem: true,
+    ...(resp.minhas || resp)
   };
-
-  if (modoNorm === 'todos') {
-    aluno.repoGithub = urlLimpa;
-    obterRoteirosAtivos(prev).forEach(r => atualizarUma(r.id));
-  } else {
-    atualizarUma(String(roteiroId).trim());
-  }
-
-  estadoDocente = prev;
-  salvarPreviewSession(estadoDocente);
-  estadoAluno = montarVisaoAlunoLocal(
-    estadoDocente,
-    usuarioAtual,
-    'Link salvo na pré-visualização local (faça login Google com o Apps Script atualizado para gravar na planilha oficial).'
-  );
   return estadoAluno;
 }
 
@@ -821,20 +645,9 @@ export async function removerRoteiroCustomizado(roteiroId) {
 
 export async function publicarAvaliacoes({ tipo, alvo, publicar }) {
   const pub = Boolean(publicar);
-  if (obterIdTokenGoogle() && estadoDocente.conectadoNuvem) {
-    const resp = await chamarApiAutenticada('publicar_avaliacoes', { tipo, alvo, publicar: pub });
-    estadoDocente = mesclarEstadoServidor(resp, estadoDocente.alunos);
-    salvarPreviewSession(estadoDocente);
-    return estadoDocente;
-  }
-
-  if (tipo === 'final') {
-    estadoDocente.publicacao.final = pub;
-  } else if (tipo === 'roteiro') {
-    const r = estadoDocente.roteiros.find(x => x.id === alvo);
-    if (r) r.publicado = pub;
-  }
-  registrarHistoricoLocal('Publicação', `${tipo}:${alvo || 'final'}`, pub ? 'rascunho' : 'publicada', pub ? 'publicada' : 'rascunho');
+  exigirSessaoGoogleOnline('docente');
+  const resp = await chamarApiAutenticada('publicar_avaliacoes', { tipo, alvo, publicar: pub });
+  estadoDocente = mesclarEstadoServidor(resp, estadoDocente.alunos);
   salvarPreviewSession(estadoDocente);
   return estadoDocente;
 }
@@ -856,20 +669,9 @@ export async function salvarDadosAlunoAvaliacao(alunoAtualizado) {
     a.id === atualizado.id ? { ...a, ...atualizado } : a
   );
 
-  if (obterIdTokenGoogle() && estadoDocente.conectadoNuvem) {
-    const resp = await chamarApiAutenticada('salvar_alunos_avaliacao', { alunos: [atualizado] });
-    estadoDocente = mesclarEstadoServidor(resp, lista);
-    salvarPreviewSession(estadoDocente);
-    return estadoDocente;
-  }
-
-  estadoDocente.alunos = lista;
-  registrarHistoricoLocal(
-    'Estudante / Repositório',
-    atualizado.nome || atualizado.id,
-    '',
-    `${atualizado.ativo ? 'ativo' : 'inativo'}${atualizado.repoGithub ? ' · ' + atualizado.repoGithub : ''}`
-  );
+  exigirSessaoGoogleOnline('docente');
+  const resp = await chamarApiAutenticada('salvar_alunos_avaliacao', { alunos: [atualizado] });
+  estadoDocente = mesclarEstadoServidor(resp, lista);
   salvarPreviewSession(estadoDocente);
   return estadoDocente;
 }
@@ -896,24 +698,192 @@ export async function importarRepositoriosLote(itens) {
   const mapa = new Map(updates.map(u => [u.id, u]));
   const lista = estadoDocente.alunos.map(a => mapa.has(a.id) ? { ...a, ...mapa.get(a.id) } : a);
 
-  if (obterIdTokenGoogle() && estadoDocente.conectadoNuvem) {
-    const resp = await chamarApiAutenticada('salvar_alunos_avaliacao', { alunos: updates });
-    estadoDocente = mesclarEstadoServidor(resp, lista);
-    salvarPreviewSession(estadoDocente);
-    return { estado: estadoDocente, total: updates.length };
-  }
-
-  estadoDocente.alunos = lista;
-  registrarHistoricoLocal('Importação de Repositórios', `${updates.length} estudantes`, '', `${updates.length} repositório(s)`);
+  exigirSessaoGoogleOnline('docente');
+  const resp = await chamarApiAutenticada('salvar_alunos_avaliacao', { alunos: updates });
+  estadoDocente = mesclarEstadoServidor(resp, lista);
   salvarPreviewSession(estadoDocente);
   return { estado: estadoDocente, total: updates.length };
 }
 
 export async function notificarAvaliacaoIndividual({ alunoId, assunto, mensagem }) {
-  if (!obterIdTokenGoogle()) {
-    throw new Error('Faça login com sua conta Google docente para disparar e-mails via Apps Script.');
-  }
+  exigirSessaoGoogleOnline('docente');
   return chamarApiAutenticada('notificar_avaliacao_individual', { alunoId, assunto, mensagem });
+}
+
+export async function criarAvisoDirecionado({ alvoTipo = 'turma', alunoId = '', titulo = '', mensagem = '', linkAcao = '' }) {
+  const tit = String(titulo || '').trim();
+  const msg = String(mensagem || '').trim();
+  if (!tit || !msg) {
+    throw new Error('Informe o título e a mensagem do aviso direcionado.');
+  }
+  const tipo = alvoTipo === 'aluno' ? 'aluno' : 'turma';
+  if (tipo === 'aluno' && !String(alunoId || '').trim()) {
+    throw new Error('Selecione o estudante destinatário.');
+  }
+  const link = String(linkAcao || '').trim();
+  if (link && !/^https?:\/\/|^#tab-/i.test(link)) {
+    throw new Error('Link de ação inválido. Use https://... ou um atalho #tab-... (ou deixe vazio).');
+  }
+  exigirSessaoGoogleOnline('docente');
+  const resp = await chamarApiAutenticada('criar_aviso_direcionado', {
+    alvoTipo: tipo,
+    alunoId: tipo === 'aluno' ? String(alunoId).trim() : '',
+    titulo: tit,
+    mensagem: msg,
+    linkAcao: link
+  });
+  estadoDocente = mesclarEstadoServidor(resp, estadoDocente.alunos);
+  salvarPreviewSession(estadoDocente);
+  return estadoDocente;
+}
+
+export async function removerAvisoDirecionado(avisoId) {
+  const id = String(avisoId || '').trim();
+  if (!id) throw new Error('Informe o aviso a encerrar.');
+  exigirSessaoGoogleOnline('docente');
+  const resp = await chamarApiAutenticada('remover_aviso_direcionado', { avisoId: id });
+  estadoDocente = mesclarEstadoServidor(resp, estadoDocente.alunos);
+  salvarPreviewSession(estadoDocente);
+  return estadoDocente;
+}
+
+export async function registrarVistoPendencia({ itemId, acaoVisto = 'visto', usuarioAtual = null }) {
+  const id = String(itemId || '').trim();
+  if (!id) throw new Error('Pendência inválida.');
+  exigirSessaoGoogleOnline('estudante');
+  const matricula = usuarioAtual && usuarioAtual.matricula ? String(usuarioAtual.matricula) : '';
+  const resp = await chamarApiAutenticada('registrar_visto_pendencia', {
+    itemId: id,
+    acaoVisto: acaoVisto === 'resolvido' ? 'resolvido' : 'visto',
+    matricula
+  });
+  estadoAluno = {
+    conectadoNuvem: true,
+    ...(resp.minhas || resp)
+  };
+  return estadoAluno;
+}
+
+/**
+ * Monta a lista consolidada de pendências e avisos não marcados como vistos/resolvidos
+ * para o estudante autenticado.
+ */
+export function montarPendenciasEstudante(estadoAl = estadoAluno, demandasLista = [], usuario = null) {
+  if (!estadoAl || !estadoAl.vinculado) {
+    return { itens: [], totalNaoVistos: 0, totalEntregasFaltando: 0 };
+  }
+
+  const vistosSet = new Set((estadoAl.vistos || []).map(v => String(v.itemId || '')));
+  const itens = [];
+
+  // 1. Avisos direcionados do professor (individuais primeiro, depois da turma)
+  const avisosAtivos = (estadoAl.avisos || []).filter(av => av && av.ativo !== false);
+  const avisosOrdenados = avisosAtivos.slice().sort((a, b) => {
+    if (a.alvoTipo !== b.alvoTipo) return a.alvoTipo === 'aluno' ? -1 : 1;
+    return String(b.criadoEm || '').localeCompare(String(a.criadoEm || ''));
+  });
+  avisosOrdenados.forEach(av => {
+    const itemId = `aviso:${av.id}`;
+    if (vistosSet.has(itemId)) return;
+    itens.push({
+      itemId,
+      categoria: av.alvoTipo === 'aluno' ? 'aviso_individual' : 'aviso_turma',
+      rotuloCategoria: av.alvoTipo === 'aluno' ? 'Aviso Direcionado a Você' : 'Aviso da Turma',
+      prioridade: av.alvoTipo === 'aluno' ? 'alta' : 'media',
+      titulo: av.titulo,
+      mensagem: av.mensagem,
+      data: av.criadoEm || '',
+      autor: av.docente || 'Prof. André Moraes',
+      linkAcao: av.linkAcao || '',
+      tabDestino: av.linkAcao && av.linkAcao.startsWith('#tab-') ? av.linkAcao.slice(1) : '',
+      rotuloBotaoAcao: av.linkAcao ? 'Abrir link / aba' : '',
+      rotuloBotaoVisto: av.alvoTipo === 'aluno' ? 'Marcar como resolvido' : 'Marcar como visto',
+      acaoVisto: av.alvoTipo === 'aluno' ? 'resolvido' : 'visto'
+    });
+  });
+
+  // 2. Entregas de roteiros ainda em aberto ou não entregues (sem link)
+  const faltantes = (estadoAl.entregas || []).filter(ent => {
+    const st = normalizarStatusEntrega(ent.status);
+    const temLink = Boolean(urlSeguraEntrega(ent.link));
+    return (st === '' || st === 'nao_entregue') && !temLink;
+  });
+  if (faltantes.length > 0) {
+    const assinatura = faltantes.map(f => f.roteiroId).sort().join(',');
+    const itemId = `entregas_pendentes:${assinatura}`;
+    if (!vistosSet.has(itemId)) {
+      const listaCurta = faltantes.map(f => f.curto || f.roteiroId);
+      itens.push({
+        itemId,
+        categoria: 'entregas',
+        rotuloCategoria: 'Entregas Pendentes',
+        prioridade: 'alta',
+        titulo: `${faltantes.length} atividade(s) ainda sem link enviado`,
+        mensagem: `Atividades pendentes na aba Avaliação/Entregas: ${listaCurta.join(', ')}. Você pode enviar um único repositório GitHub para todas ou links individuais.`,
+        badges: listaCurta,
+        tabDestino: 'tab-avaliacao',
+        rotuloBotaoAcao: 'Ir para Avaliação/Entregas',
+        rotuloBotaoVisto: 'Ciente (lembrar depois)',
+        acaoVisto: 'visto'
+      });
+    }
+  }
+
+  // 3. Respostas do professor a recados do estudante e recados docentes fixados no Mural
+  const emailLow = String((usuario && usuario.email) || '').toLowerCase().trim();
+  const nomeNorm = removerAcentos((estadoAl.aluno && estadoAl.aluno.nome) || (usuario && usuario.nome) || '');
+  const matStr = String((estadoAl.aluno && estadoAl.aluno.matricula) || (usuario && usuario.matricula) || '').trim();
+
+  (Array.isArray(demandasLista) ? demandasLista : []).forEach(d => {
+    if (!d || !d.id || d.concluida) return;
+    const ehRecado = d.tipo === 'recado_equipe' || String(d.id).startsWith('REC-');
+    if (ehRecado && d.respostaDocente) {
+      const ehDoAluno =
+        (emailLow && d.autorEmail && String(d.autorEmail).toLowerCase().trim() === emailLow) ||
+        (matStr && d.autorMatricula && String(d.autorMatricula).trim() === matStr) ||
+        (nomeNorm && d.autorNome && removerAcentos(d.autorNome) === nomeNorm);
+      if (ehDoAluno) {
+        const itemId = `resp_mural:${d.id}`;
+        if (!vistosSet.has(itemId)) {
+          itens.push({
+            itemId,
+            categoria: 'resposta_mural',
+            rotuloCategoria: 'Resposta do Professor',
+            prioridade: 'alta',
+            titulo: `Resposta ao seu recado: ${d.titulo || d.id}`,
+            mensagem: String(d.respostaDocente),
+            tabDestino: 'tab-mural',
+            rotuloBotaoAcao: 'Ver no Mural',
+            rotuloBotaoVisto: 'Marcar como visto',
+            acaoVisto: 'visto'
+          });
+        }
+      }
+    } else if (ehRecado && d.origem === 'docente' && d.fixadaMural) {
+      const itemId = `mural:${d.id}`;
+      if (!vistosSet.has(itemId)) {
+        itens.push({
+          itemId,
+          categoria: 'mural_docente',
+          rotuloCategoria: 'Recado Fixado do Professor',
+          prioridade: 'media',
+          titulo: d.titulo || 'Aviso no Mural',
+          mensagem: String(d.descricao || '').slice(0, 320) + (String(d.descricao || '').length > 320 ? '…' : ''),
+          linkAcao: d.linkApoio || '',
+          tabDestino: d.linkApoio && String(d.linkApoio).includes('#tab-avaliacao') ? 'tab-avaliacao' : 'tab-mural',
+          rotuloBotaoAcao: d.linkApoio && String(d.linkApoio).includes('#tab-avaliacao') ? 'Abrir Avaliação/Entregas' : 'Abrir Mural',
+          rotuloBotaoVisto: 'Marcar como visto',
+          acaoVisto: 'visto'
+        });
+      }
+    }
+  });
+
+  return {
+    itens,
+    totalNaoVistos: itens.length,
+    totalEntregasFaltando: faltantes.length
+  };
 }
 
 function localizarEstudante(termo, alunos) {

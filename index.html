@@ -3562,6 +3562,134 @@
     [data-theme="dark"] .aval-modal-box .btn-close {
       filter: invert(1) grayscale(100%) brightness(200%);
     }
+
+    /* =====================================================
+       OVERLAY DE PENDÊNCIAS & AVISOS DIRECIONADOS (<dialog>)
+       ===================================================== */
+    .pendencias-badge-btn {
+      border-color: rgba(217, 119, 6, 0.55) !important;
+      background: rgba(217, 119, 6, 0.12) !important;
+      color: var(--text-main) !important;
+      font-weight: 600;
+    }
+    .pendencias-badge-btn i {
+      color: var(--accent-amber);
+    }
+    .pendencias-badge-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.35rem;
+      height: 1.35rem;
+      padding: 0 0.35rem;
+      border-radius: 999px;
+      background: var(--accent-rose);
+      color: #ffffff;
+      font-size: var(--fs-label);
+      font-weight: 700;
+    }
+    dialog.pendencias-dialog {
+      border: 0;
+      padding: 0;
+      margin: auto;
+      width: min(680px, 94vw);
+      max-height: 90vh;
+      background: transparent;
+      color: var(--text-main);
+      overflow: visible;
+    }
+    dialog.pendencias-dialog::backdrop {
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(4px);
+    }
+    .pendencias-dialog-surface {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      border-top: 5px solid var(--accent-amber);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      max-height: 88vh;
+      overflow: hidden;
+    }
+    .pendencias-dialog-header {
+      padding: 1.2rem 1.4rem;
+      background: var(--bg-card-hover);
+      border-bottom: 1px solid var(--border-color);
+      flex-shrink: 0;
+    }
+    .pendencias-dialog-body {
+      padding: 1.25rem 1.4rem;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      flex: 1 1 auto;
+    }
+    .pendencias-dialog-footer {
+      padding: 0.9rem 1.4rem;
+      background: var(--bg-card-hover);
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      flex-shrink: 0;
+    }
+    .pendencia-item-card {
+      padding: 1rem 1.1rem;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      border-left: 4px solid var(--accent-blue);
+      background: var(--bg-body);
+    }
+    .pendencia-item-card.pendencia-alta {
+      border-left-color: var(--accent-amber);
+    }
+    .pendencia-cat-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-size: var(--fs-label);
+      font-weight: 700;
+    }
+    .pendencia-cat-pill.alta {
+      background: rgba(217, 119, 6, 0.14);
+      color: var(--accent-amber);
+    }
+    .pendencia-cat-pill.media {
+      background: rgba(37, 99, 235, 0.14);
+      color: var(--accent-blue);
+    }
+    .pendencias-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: var(--fs-label);
+      font-weight: 600;
+      border: 1px solid var(--border-color);
+      background: var(--bg-card);
+      color: var(--text-main);
+    }
+
+  /* CAMADA DE LEGIBILIDADE — aviso de entrega final (fechamento 2026/2) */
+  .aviso-entrega-final {
+    display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+    margin: 0 0 1.25rem; padding: 1rem 1.25rem;
+    border: 1px solid rgba(217, 119, 6, 0.45); border-left: 6px solid #d97706;
+    border-radius: 12px; background: rgba(245, 158, 11, 0.10);
+    font-size: var(--fs-body-sm);
+  }
+  .aviso-entrega-final__icone { font-size: 1.75rem; color: #b45309; line-height: 1; }
+  .aviso-entrega-final__texto { flex: 1 1 320px; display: flex; flex-direction: column; gap: 0.25rem; }
+  .aviso-entrega-final__texto strong { font-size: var(--fs-body); }
+  .aviso-entrega-final__texto span { color: var(--text-muted); }
+  .aviso-entrega-final__botao { white-space: nowrap; }
+  .demanda-destaque-entrega { outline: 3px solid #d97706; outline-offset: 4px; border-radius: 12px; transition: outline-color 0.6s ease; }
 </style>
 </head>
 
@@ -3604,6 +3732,10 @@
             </button>
           </div>
         </div>
+
+        <button class="theme-toggle-btn pendencias-badge-btn d-none" id="btnPendenciasEstudanteHeader" title="Abrir lembrete de pendências e avisos direcionados">
+          <i class="fa-solid fa-bell"></i> <span>Pendências</span> <span class="pendencias-badge-count" id="pendenciasBadgeCount">0</span>
+        </button>
 
         <button class="theme-toggle-btn" onclick="sincronizarComBackendAppsScript(true)" id="btnSyncHeader" title="Sincronizar votos, candidaturas e entregas em tempo real com a planilha Google Sheets">
           <i class="bi bi-arrow-repeat text-info" id="iconSyncHeader"></i> <span id="statusSyncHeader">Sincronizar</span>
@@ -3656,6 +3788,18 @@
 
   <!-- MAIN -->
   <main class="main-container">
+
+    <!-- AVISO DE FECHAMENTO: ENTREGA DOS REPOSITÓRIOS GITHUB (link direto: #entrega-github) -->
+    <div class="aviso-entrega-final" id="avisoEntregaFinal" role="region" aria-label="Aviso de entrega final">
+      <div class="aviso-entrega-final__icone"><i class="bi bi-github"></i></div>
+      <div class="aviso-entrega-final__texto">
+        <strong>Fechamento das notas: entregue o(s) link(s) do seu repositório GitHub até quarta-feira, 16/12, às 23:59.</strong>
+        <span>Entre com sua conta Google, abra a demanda <em>Entrega final</em> e clique em <em>Registrar entrega</em>. Mais de um repositório? Separe os links com ponto e vírgula (;).</span>
+      </div>
+      <a class="btn btn-warning fw-bold aviso-entrega-final__botao" href="#entrega-github" onclick="event.preventDefault(); irParaEntregaGithub();">
+        <i class="bi bi-upload me-1"></i>Ir para a entrega
+      </a>
+    </div>
 
     <!-- CONTEÚDO DAS ABAS -->
 
@@ -7396,6 +7540,6 @@ Para consolidar os conteúdos de interface responsiva (Bootstrap 5), manipulaç�
   </footer>
 
   <!-- FRONTEND MODULARIZADO COM ES6 MODULES -->
-  <script type="module" src="js/app.js?v=20261210_aval4"></script>
+  <script type="module" src="js/app.js?v=20261214_github1"></script>
 </body>
 </html>

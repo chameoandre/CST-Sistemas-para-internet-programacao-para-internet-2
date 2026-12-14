@@ -21,8 +21,8 @@ import {
   ORIGENS_ROTEIRO,
   STATUS_ENTREGA_LISTA,
   STATUS_ENTREGA_MAP
-} from "../config/avaliacaoData.js?v=20261210_aval4";
-import { MATRIZES_RUBRICA } from "../config/rubricasData.js?v=20261210_aval4";
+} from "../config/avaliacaoData.js?v=20261211_aval6";
+import { MATRIZES_RUBRICA } from "../config/rubricasData.js?v=20261211_aval6";
 import {
   obterEstadoDocente,
   obterEstadoAluno,
@@ -40,6 +40,8 @@ import {
   removerRoteiroCustomizado,
   restaurarRoteirosSemestrePadrao,
   enviarLinkEntregaEstudante,
+  criarAvisoDirecionado,
+  removerAvisoDirecionado,
   publicarAvaliacoes,
   salvarDadosAlunoAvaliacao,
   importarRepositoriosLote,
@@ -51,7 +53,7 @@ import {
   formatarNota,
   campoNota,
   urlSeguraEntrega
-} from "../services/avaliacaoService.js?v=20261210_aval4";
+} from "../services/avaliacaoService.js?v=20261211_aval6";
 import { escapeHtml } from "../utils/formatters.js";
 import { showToast } from "../utils/toast.js";
 
@@ -60,6 +62,7 @@ let contextoHost = {
   obterUsuario: () => null,
   ehDocente: () => false,
   aoAtualizarAlunos: () => {},
+  aoAtualizarEstadoAluno: () => {},
   iniciarLoginGoogle: () => {}
 };
 
@@ -176,6 +179,7 @@ export async function atualizarAbaAvaliacao(forcarRecarga = false) {
         await carregarPainelDocente(contextoHost.obterAlunos());
       } else {
         await carregarMinhasAvaliacoes(contextoHost.obterUsuario());
+        contextoHost.aoAtualizarEstadoAluno(obterEstadoAluno(), true);
       }
     } finally {
       carregando = false;
@@ -193,6 +197,7 @@ export async function atualizarAbaAvaliacao(forcarRecarga = false) {
       carregando = true;
       await carregarMinhasAvaliacoes(contextoHost.obterUsuario());
       carregando = false;
+      contextoHost.aoAtualizarEstadoAluno(obterEstadoAluno(), true);
     }
   }
 
@@ -320,7 +325,7 @@ export function renderizarAbaAvaliacao() {
         <button type="button" class="btn btn-sm btn-outline-success" id="btnAvalSincronizar"><i class="fa-solid fa-rotate me-1"></i> Sincronizar</button>
       </div>`
     : `<div class="aval-sync-banner warn mb-3">
-        <span><i class="fa-solid fa-circle-info text-warning me-1"></i> <strong>Modo de pré-visualização local:</strong> ${escapeHtml(estado.avisoConexao || 'Autentique com conta Google docente e implante o Code.gs atualizado para gravar na planilha privada.')}</span>
+        <span><i class="fa-solid fa-circle-info text-warning me-1"></i> <strong>Sessão Google docente necessária para gravar online:</strong> ${escapeHtml(estado.avisoConexao || 'Autentique com sua conta Google docente para ler e gravar diretamente na planilha online (nenhuma entrega é salva apenas localmente).')}</span>
         <div class="d-flex gap-2 flex-wrap">
           <button type="button" class="btn btn-sm btn-outline-primary" id="btnAvalLoginGoogle"><i class="bi bi-google me-1"></i> Entrar com Google</button>
           <button type="button" class="btn btn-sm btn-outline-secondary" id="btnAvalSincronizar"><i class="fa-solid fa-rotate me-1"></i> Tentar sincronizar</button>
@@ -389,6 +394,9 @@ function montarCabecalhoAba(isDoc, estado) {
       </div>
       <div class="d-flex align-items-center gap-2 flex-wrap">
         ${isDoc ? `
+          <button type="button" class="btn-action btn-outline-action" id="btnAvalNovoAvisoHeader">
+            <i class="fa-solid fa-bell text-warning"></i> Novo Aviso Direcionado
+          </button>
           <button type="button" class="btn-action btn-outline-action" id="btnAvalNovoRoteiroHeader">
             <i class="fa-solid fa-plus text-primary"></i> Novo Roteiro
           </button>
@@ -425,16 +433,19 @@ function montarVisaoEstudante() {
   const usuario = contextoHost.obterUsuario();
   const m = obterEstadoAluno();
 
-  if (!usuario || (!usuario.email && !usuario.alunoId)) {
+  if (!usuario || (!usuario.email && !usuario.alunoId) || (m && m.precisaLogin)) {
+    const expirou = Boolean(m && m.sessaoExpirada);
     return `
       <div class="aval-empty-box">
         <i class="fa-solid fa-lock fa-2x text-primary mb-3"></i>
-        <h3 class="font-outfit fs-5 fw-bold text-heading mb-2">Acesso Individual &amp; Privado</h3>
+        <h3 class="font-outfit fs-5 fw-bold text-heading mb-2">${expirou ? 'Renove seu Login Google para Gravar Online' : 'Acesso Individual &amp; Gravação Online'}</h3>
         <p class="text-muted fs-body-sm mb-3">
-          Por privacidade, notas, observações, repositórios e links de entrega ficam protegidos na planilha privada da disciplina e só são exibidos individualmente após login com sua conta Google.
+          ${expirou
+            ? 'Sua sessão Google expirou (ou foi feita sem login Google). Clique abaixo para entrar com sua conta Google — todas as entregas e links são gravados diretamente na planilha oficial online.'
+            : 'Por privacidade e segurança, notas, observações e links de entrega ficam protegidos na planilha online da disciplina. Entre com sua conta Google para consultar suas entregas e enviar seus links.'}
         </p>
         <button type="button" class="btn-action btn-primary-action" id="btnAvalAlunoEntrar">
-          <i class="bi bi-google"></i> Entrar com minha Conta Google
+          <i class="bi bi-google"></i> ${expirou ? 'Renovar Login com Google' : 'Entrar com minha Conta Google'}
         </button>
       </div>
     `;
@@ -455,9 +466,11 @@ function montarVisaoEstudante() {
     `;
   }
 
-  const avisoLocal = m.aviso
-    ? `<div class="aval-sync-banner warn mb-3"><span><i class="fa-solid fa-circle-info me-1"></i> ${escapeHtml(m.aviso)}</span></div>`
-    : '';
+  const avisoLocal = m.conectadoNuvem
+    ? `<div class="aval-sync-banner ok mb-3">
+        <span><i class="fa-solid fa-cloud-arrow-up text-success me-1"></i> <strong>Conectado à planilha oficial online:</strong> todo link enviado aqui é gravado diretamente no servidor do professor.</span>
+      </div>`
+    : (m.aviso ? `<div class="aval-sync-banner warn mb-3"><span><i class="fa-solid fa-circle-info me-1"></i> ${escapeHtml(m.aviso)}</span></div>` : '');
 
   const repoAluno = urlSeguraEntrega(m.aluno && m.aluno.repoGithub);
   const entregas = m.entregas || [];
@@ -820,9 +833,14 @@ function montarSubabaEntregas(estado) {
           ${calc && calc.parcial ? '<div><span class="aval-selo parcial">parcial</span></div>' : ''}
         </td>
         <td class="text-end">
-          <button type="button" class="btn btn-sm btn-outline-secondary" data-notificar-aluno="${escapeHtml(a.id)}" title="Enviar e-mail individual de devolutiva via Apps Script">
-            <i class="fa-solid fa-envelope"></i>
-          </button>
+          <div class="d-inline-flex gap-1">
+            <button type="button" class="btn btn-sm btn-outline-warning" data-novo-aviso-aluno="${escapeHtml(a.id)}" title="Enviar aviso de sobreposição (lembrete de pendência) direcionado a este estudante">
+              <i class="fa-solid fa-bell"></i>
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-notificar-aluno="${escapeHtml(a.id)}" title="Enviar e-mail individual de devolutiva via Apps Script">
+              <i class="fa-solid fa-envelope"></i>
+            </button>
+          </div>
         </td>
       </tr>
     `;
@@ -855,7 +873,77 @@ function montarSubabaEntregas(estado) {
         </table>
       </div>
     </div>
+    ${montarPainelAvisosDocente(estado, ativos)}
     ${montarLegendaColunasHtml(roteiros, 'docente')}
+  `;
+}
+
+function montarPainelAvisosDocente(estado, ativos) {
+  const avisosAtivos = (estado.avisos || []).filter(av => av && av.ativo !== false);
+  const vistos = estado.vistos || [];
+  const mapaAlunos = new Map((estado.alunos || []).map(a => [String(a.id), a.nome]));
+
+  const linhas = avisosAtivos.map(av => {
+    const itemId = `aviso:${av.id}`;
+    const vistosAviso = vistos.filter(v => v.itemId === itemId);
+    const destinoTxt = av.alvoTipo === 'aluno'
+      ? (mapaAlunos.get(String(av.alunoId)) || `Estudante #${av.alunoId}`)
+      : `Toda a turma (${ativos.length} ativos)`;
+    let cienciaHtml = '';
+    if (av.alvoTipo === 'aluno') {
+      const reg = vistosAviso.find(v => String(v.alunoId) === String(av.alunoId));
+      cienciaHtml = reg
+        ? `<span class="aval-status-pill aval-st-entregue"><i class="fa-solid fa-check"></i> ${escapeHtml(reg.acao)} em ${escapeHtml(formatarDataHoraBr(reg.vistoEm))}</span>`
+        : '<span class="aval-status-pill aval-st-pendente"><i class="fa-solid fa-hourglass-half"></i> Aguardando ciência</span>';
+    } else {
+      cienciaHtml = `<span class="aval-selo ${vistosAviso.length > 0 ? 'pub' : ''}">${vistosAviso.length}/${ativos.length} marcaram visto</span>`;
+    }
+    return `
+      <tr>
+        <td>
+          <strong class="text-heading">${escapeHtml(av.titulo)}</strong>
+          <div class="text-muted fs-label">${escapeHtml(av.mensagem.slice(0, 140))}${av.mensagem.length > 140 ? '…' : ''}</div>
+        </td>
+        <td class="fs-small">${escapeHtml(destinoTxt)}</td>
+        <td>${cienciaHtml}</td>
+        <td class="text-end">
+          <button type="button" class="btn btn-sm btn-outline-danger" data-remover-aviso="${escapeHtml(av.id)}" title="Encerrar aviso para que não apareça mais">
+            <i class="fa-solid fa-xmark me-1"></i> Encerrar
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  return `
+    <div class="aval-card-box mt-3">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+        <div>
+          <h4 class="font-outfit fs-body fw-bold text-heading mb-0">
+            <i class="fa-solid fa-bell text-warning me-1"></i> Avisos Direcionados (Sobreposição para Estudantes)
+          </h4>
+          <p class="text-muted fs-label mb-0">Aparecem automaticamente na tela do estudante ao entrar até que ele clique em <strong>Marcar como visto / resolvido</strong>.</p>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-warning" id="btnAvalNovoAvisoPainel">
+          <i class="fa-solid fa-plus me-1"></i> Novo Aviso Direcionado
+        </button>
+      </div>
+      ${avisosAtivos.length
+        ? `<div class="table-responsive">
+            <table class="table table-sm align-middle aval-table mb-0">
+              <thead>
+                <tr>
+                  <th>Aviso</th>
+                  <th>Destinatário</th>
+                  <th>Ciência / Resolução</th>
+                  <th class="text-end">Ação</th>
+                </tr>
+              </thead>
+              <tbody>${linhas}</tbody>
+            </table>
+          </div>`
+        : '<p class="text-muted fs-small mb-0">Nenhum aviso direcionado ativo no momento. As pendências de entrega sem link continuam aparecendo automaticamente para cada estudante.</p>'}
+    </div>
   `;
 }
 
@@ -1858,6 +1946,94 @@ function baixarCsvSigaa() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function abrirModalNovoAvisoDirecionado(alunoPreSelecionadoId = '') {
+  const estado = obterEstadoDocente();
+  const ativos = (estado.alunos || [])
+    .filter(a => a.ativo !== false)
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const ehIndividual = Boolean(alunoPreSelecionadoId);
+
+  const corpo = abrirModalAvaliacao(
+    'Novo Aviso Direcionado (Sobreposição)',
+    'O aviso aparece em destaque assim que o(s) estudante(s) entrar(em) no portal, até clicarem em "Visto / Resolvido".',
+    `
+      <form id="formAvalNovoAviso">
+        <div class="row g-3 mb-3">
+          <div class="col-md-5">
+            <label for="avalAvisoAlvoTipo" class="form-label fw-bold fs-small">Destinatário</label>
+            <select id="avalAvisoAlvoTipo" name="alvoTipo" class="form-select">
+              <option value="turma" ${!ehIndividual ? 'selected' : ''}>Toda a turma (${ativos.length} ativos)</option>
+              <option value="aluno" ${ehIndividual ? 'selected' : ''}>Estudante específico</option>
+            </select>
+          </div>
+          <div class="col-md-7 ${ehIndividual ? '' : 'd-none'}" id="avalAvisoAlunoWrap">
+            <label for="avalAvisoAlunoId" class="form-label fw-bold fs-small">Selecione o estudante</label>
+            <select id="avalAvisoAlunoId" name="alunoId" class="form-select">
+              ${ativos.map(a => `<option value="${escapeHtml(a.id)}" ${String(a.id) === String(alunoPreSelecionadoId) ? 'selected' : ''}>${escapeHtml(a.nome)} (${escapeHtml(a.matricula)})</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label for="avalAvisoTitulo" class="form-label fw-bold fs-small">Título do Aviso</label>
+          <input type="text" id="avalAvisoTitulo" name="titulo" class="form-control" maxlength="160" placeholder="Ex.: Pendência na Atividade 1 (SIGAA) ou repositório privado" required>
+        </div>
+        <div class="mb-3">
+          <label for="avalAvisoMsg" class="form-label fw-bold fs-small">Orientação / O que o estudante precisa resolver</label>
+          <textarea id="avalAvisoMsg" name="mensagem" class="form-control" rows="4" maxlength="1200" placeholder="Explique claramente o que está pendente e como regularizar..." required></textarea>
+        </div>
+        <div class="mb-3">
+          <label for="avalAvisoLink" class="form-label fw-bold fs-small">Atalho / Link de ação (opcional)</label>
+          <select id="avalAvisoLink" name="linkAcao" class="form-select">
+            <option value="#tab-avaliacao">Abrir aba 6. Avaliação/Entregas</option>
+            <option value="#tab-roteiros">Abrir aba 1. Roteiros Práticos</option>
+            <option value="#tab-mural">Abrir aba 4. Mural de Recados</option>
+            <option value="">Sem atalho</option>
+          </select>
+        </div>
+        <div id="avalModalErro" class="alert alert-danger py-2 fs-small d-none"></div>
+        <div class="d-flex justify-content-end gap-2 pt-2 border-top">
+          <button type="button" class="btn btn-outline-secondary" id="btnAvalModalCancelar">Cancelar</button>
+          <button type="submit" class="btn btn-warning fw-semibold" id="btnAvalModalSalvar"><i class="fa-solid fa-bell me-1"></i> Publicar Aviso Online</button>
+        </div>
+      </form>
+    `
+  );
+
+  const selTipo = corpo.querySelector('#avalAvisoAlvoTipo');
+  const wrapAl = corpo.querySelector('#avalAvisoAlunoWrap');
+  if (selTipo && wrapAl) {
+    selTipo.onchange = () => {
+      wrapAl.classList.toggle('d-none', selTipo.value !== 'aluno');
+    };
+  }
+
+  corpo.querySelector('#btnAvalModalCancelar').onclick = fecharModalAvaliacao;
+  corpo.querySelector('#formAvalNovoAviso').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = corpo.querySelector('#btnAvalModalSalvar');
+    const errBox = corpo.querySelector('#avalModalErro');
+    errBox.classList.add('d-none');
+    btn.disabled = true;
+    try {
+      const fd = new FormData(e.target);
+      await criarAvisoDirecionado({
+        alvoTipo: fd.get('alvoTipo'),
+        alunoId: fd.get('alunoId'),
+        titulo: fd.get('titulo'),
+        mensagem: fd.get('mensagem'),
+        linkAcao: fd.get('linkAcao')
+      });
+      fecharModalAvaliacao();
+      renderizarAbaAvaliacao();
+      showToast('Aviso publicado online!', 'O aviso aparecerá em sobreposição assim que o estudante acessar o portal.', 'fa-solid fa-bell text-warning');
+    } catch (err) {
+      errBox.textContent = err.message || 'Não foi possível gravar o aviso na planilha online.';
+      errBox.classList.remove('d-none');
+      btn.disabled = false;
+    }
+  };
+}
+
 function abrirModalLinkEstudante(roteiroId) {
   const m = obterEstadoAluno();
   if (!m || !m.vinculado) return;
@@ -1915,7 +2091,8 @@ function abrirModalLinkEstudante(roteiroId) {
       });
       fecharModalAvaliacao();
       renderizarAbaAvaliacao();
-      showToast('Link enviado!', `${ent.codigo} atualizado para conferência do professor.`, 'fa-solid fa-circle-check text-success');
+      contextoHost.aoAtualizarEstadoAluno(obterEstadoAluno(), false);
+      showToast('Link gravado online!', `${ent.codigo} atualizado na planilha oficial para conferência.`, 'fa-solid fa-circle-check text-success');
     } catch (err) {
       errBox.textContent = err.message || 'Erro ao enviar o link.';
       errBox.classList.remove('d-none');
@@ -1965,7 +2142,8 @@ function ligarEventosGlobais(root) {
           usuarioAtual: contextoHost.obterUsuario()
         });
         renderizarAbaAvaliacao();
-        showToast('Repositório enviado!', 'Seu link foi aplicado às atividades e aguarda conferência.', 'bi bi-github text-success');
+        contextoHost.aoAtualizarEstadoAluno(obterEstadoAluno(), false);
+        showToast('Repositório gravado online!', 'Seu link foi salvo na planilha oficial e aguarda conferência.', 'bi bi-github text-success');
       } catch (err) {
         if (fb) {
           fb.className = 'fs-small mt-1 text-danger fw-semibold';
@@ -1986,6 +2164,30 @@ function ligarEventosGlobais(root) {
 function ligarEventosDocente(root, estado) {
   const btnSync = root.querySelector('#btnAvalSincronizar');
   if (btnSync) btnSync.onclick = () => atualizarAbaAvaliacao(true);
+
+  const btnNovoAvisoHeader = root.querySelector('#btnAvalNovoAvisoHeader');
+  if (btnNovoAvisoHeader) btnNovoAvisoHeader.onclick = () => abrirModalNovoAvisoDirecionado('');
+
+  const btnNovoAvisoPainel = root.querySelector('#btnAvalNovoAvisoPainel');
+  if (btnNovoAvisoPainel) btnNovoAvisoPainel.onclick = () => abrirModalNovoAvisoDirecionado('');
+
+  root.querySelectorAll('[data-novo-aviso-aluno]').forEach(btn => {
+    btn.onclick = () => abrirModalNovoAvisoDirecionado(btn.dataset.novoAvisoAluno);
+  });
+
+  root.querySelectorAll('[data-remover-aviso]').forEach(btn => {
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        await removerAvisoDirecionado(btn.dataset.removerAviso);
+        renderizarAbaAvaliacao();
+        showToast('Aviso encerrado', 'O aviso não aparecerá mais para os estudantes.', 'fa-solid fa-check text-success');
+      } catch (err) {
+        btn.disabled = false;
+        showToast('Erro ao encerrar', err.message || 'Falha ao atualizar na planilha online.', 'fa-solid fa-triangle-exclamation text-danger');
+      }
+    };
+  });
 
   const btnNovoHeader = root.querySelector('#btnAvalNovoRoteiroHeader');
   if (btnNovoHeader) btnNovoHeader.onclick = abrirModalNovoRoteiro;

@@ -3,16 +3,16 @@
  * Unidade Curricular: Programação para a Internet 2 (IFSC Garopaba)
  */
 
-import * as Constants from "./config/constants.js?v=20261210_aval4";
-import * as Rubricas from "./config/rubricasData.js?v=20261210_aval4";
+import * as Constants from "./config/constants.js?v=20261211_aval6";
+import * as Rubricas from "./config/rubricasData.js?v=20261211_aval6";
 import * as Formatters from "./utils/formatters.js";
 import * as Toast from "./utils/toast.js";
-import * as StorageService from "./services/storageService.js?v=20261210_aval4";
-import * as ApiService from "./services/apiService.js?v=20261210_aval4";
-import * as AuthService from "./services/authService.js?v=20261210_aval4";
+import * as StorageService from "./services/storageService.js?v=20261211_aval6";
+import * as ApiService from "./services/apiService.js?v=20261211_aval6";
+import * as AuthService from "./services/authService.js?v=20261211_aval6";
 import * as NavigationView from "./views/navigationView.js";
 import * as SnctView from "./views/snctView.js";
-import * as RubricasView from "./views/rubricasView.js?v=20261210_aval4";
+import * as RubricasView from "./views/rubricasView.js?v=20261211_aval6";
 import * as DemandasView from "./views/demandasView.js";
 import { inicializarCronograma, receberAtualizacaoCronograma, atualizarControlesCronograma }
   from "./views/cronogramaView.js?v=20261130_sigaa";
@@ -22,8 +22,14 @@ import {
   atualizarAbaAvaliacao,
   trocarSubAbaAvaliacao,
   renderizarAbaAvaliacao
-} from "./views/avaliacaoView.js?v=20261210_aval4";
-import { gerarTSVSigaa, obterEstadoDocente } from "./services/avaliacaoService.js?v=20261210_aval4";
+} from "./views/avaliacaoView.js?v=20261211_aval6";
+import { gerarTSVSigaa, obterEstadoDocente } from "./services/avaliacaoService.js?v=20261211_aval6";
+import {
+  inicializarOverlayPendencias,
+  avaliarPendenciasEstudante,
+  abrirOverlayPendencias,
+  resetarControleAutoOverlay
+} from "./views/pendenciasOverlayView.js?v=20261211_aval6";
 
 
 // Exportação no namespace window.ProgWeb2
@@ -262,7 +268,75 @@ window.ProgWeb2 = {
       { id: "24", matricula: "202510704355", nome: "Yan Martins Ody", equipe: "Sem equipe definida", email: "yanescoteiro@gmail.com", ativo: true }
     ];
 
+    // =========================================================================
+    // FECHAMENTO 2026/2 — MURAL ENXUTO E ENTREGA DO(S) REPOSITÓRIO(S) GITHUB
+    // =========================================================================
+    // Demandas antigas que não entram mais na avaliação. Ficam preservadas na
+    // planilha (histórico), mas não aparecem mais no mural nem nas demandas.
+    // Para trazer alguma de volta, basta remover o ID desta lista.
+    const DEMANDAS_ARQUIVADAS = new Set([
+      'DEM-SNCT-01', 'DEM-SNCT-C1', 'DEM-SNCT-C2', 'DEM-SNCT-E3', 'DEM-SNCT-E4', 'DEM-SNCT-E5',
+      'DEM-01', 'DEM-02', 'DEM-03', 'DEM-04',
+      'DEM-08', 'DEM-09', 'DEM-10', 'DEM-11', 'DEM-16', 'DEM-17',
+      'REC-01', 'REC-ENTREGAS-2026'
+    ]);
+
+    const DEMANDA_GITHUB_ID = 'DEM-ENTREGA-GITHUB';
+    const LIMITE_LINKS_GITHUB = 10;
+
+    function demandaArquivada(registro) {
+      const id = String((registro && registro.id) || registro || '').trim().toUpperCase();
+      return DEMANDAS_ARQUIVADAS.has(id);
+    }
+
+    function filtrarDemandasAtivas(lista) {
+      return (Array.isArray(lista) ? lista : []).filter(d => d && !demandaArquivada(d));
+    }
+
+    // Separa os links por ";" e valida cada um (repositório github.com ou página github.io).
+    function normalizarLinksGithub(texto) {
+      const partes = String(texto || '').split(';').map(p => p.trim()).filter(Boolean);
+      const links = [];
+      const invalidos = [];
+      partes.forEach(p => {
+        const limpo = p.replace(/\/+$/, '').replace(/\.git$/i, '');
+        const ehRepo = /^https:\/\/(www\.)?github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(\/[^\s;<>"'`]*)?$/i.test(limpo);
+        const ehPages = /^https:\/\/[A-Za-z0-9-]+\.github\.io(\/[^\s;<>"'`]*)?$/i.test(limpo);
+        if (!ehRepo && !ehPages) { invalidos.push(p); return; }
+        if (!links.some(l => l.toLowerCase() === limpo.toLowerCase())) links.push(limpo);
+      });
+      return { links, invalidos };
+    }
+
+    // Lê um campo de link que pode conter vários endereços separados por ";".
+    function separarLinksEntrega(link) {
+      return String(link || '').split(';').map(l => l.trim()).filter(l => /^https?:\/\/[^\s<>"'`]+$/i.test(l));
+    }
+
+    const DEMANDA_ENTREGA_GITHUB = {
+      id: DEMANDA_GITHUB_ID,
+      titulo: "Entrega final: link(s) do(s) seu(s) repositório(s) no GitHub",
+      instrumento: "A4",
+      instrumentoNome: "Fechamento das notas (Roteiros R01 a R06)",
+      destinatario: "Todos",
+      tipoAtribuicao: "turma",
+      equipesAlvo: [],
+      alunosAlvo: [],
+      fixadaMural: true,
+      prazo: "2026-12-16",
+      horaPrazo: "23:59",
+      pontos: 10.0,
+      concluida: false,
+      descricao: "Para fechar as notas, registre aqui o link do repositório GitHub onde estão os seus roteiros (R01 a R06). Se os roteiros estiverem em mais de um repositório, cole todos no mesmo campo, separados por ponto e vírgula (;). Exemplo: https://github.com/seu-usuario/progweb2-roteiros; https://github.com/seu-usuario/vitrine-flask. Confira se os repositórios estão públicos antes de enviar. Você pode atualizar os links até o prazo.",
+      criterios: [
+        "Link(s) de repositório(s) GitHub público(s), separados por ponto e vírgula (;) quando houver mais de um",
+        "Roteiros R01 a R06 (Partes 1 e 2) presentes nos repositórios informados",
+        "Commits feitos pelo próprio estudante, com histórico de desenvolvimento"
+      ]
+    };
+
     const DEMANDAS_INICIAIS = [
+      DEMANDA_ENTREGA_GITHUB,
       {
         id: "DEM-SNCT-01",
         titulo: "Etapa 1 SNCT (Concluída): Candidatura nas Frentes & Divisão de Papéis",
@@ -783,7 +857,7 @@ window.ProgWeb2 = {
         if (dSalvas) {
           const parsed = JSON.parse(dSalvas);
           // Migração: se tiver menos de 4 demandas ou pesos anteriores, atualiza para o conjunto oficial com A4
-          if (parsed.length < 4 || (parsed[0].titulo && parsed[0].titulo.includes("Roteiro 04")) || (parsed[0].instrumentoNome && parsed[0].instrumentoNome.includes("25%"))) {
+          if ((parsed.length < 4 && !parsed.some(d => d && d.id === DEMANDA_GITHUB_ID)) || (parsed[0].titulo && parsed[0].titulo.includes("Roteiro 04")) || (parsed[0].instrumentoNome && parsed[0].instrumentoNome.includes("25%"))) {
             demandasApp = JSON.parse(JSON.stringify(DEMANDAS_INICIAIS));
             localStorage.setItem(STORAGE_KEY_DEMANDAS, JSON.stringify(demandasApp));
           } else {
@@ -892,7 +966,10 @@ window.ProgWeb2 = {
         demandasApp = JSON.parse(JSON.stringify(DEMANDAS_INICIAIS));
       }
 
-      demandasApp = demandasApp.filter(registro => !ehRegistroCronograma(registro));
+      demandasApp = filtrarDemandasAtivas(demandasApp.filter(registro => !ehRegistroCronograma(registro)));
+      if (!demandasApp.some(d => d.id === DEMANDA_GITHUB_ID)) {
+        demandasApp.unshift(JSON.parse(JSON.stringify(DEMANDA_ENTREGA_GITHUB)));
+      }
       try {
         const aSalvas = localStorage.getItem(STORAGE_KEY_AVALIACOES);
         avaliacoesApp = aSalvas ? JSON.parse(aSalvas) : [];
@@ -1161,7 +1238,7 @@ window.ProgWeb2 = {
         'tab-mural': true,
         'tab-demandas': true,
         'tab-raio-x': false,
-        'tab-avaliacao': false,
+        'tab-avaliacao': false, // ATENÇÃO: o painel de visibilidade grava só no navegador do docente (localStorage). Para liberar a aba aos estudantes, troque este padrão para true e publique.
         'tab-ementa': false,
         'tab-sigaa': false
       };
@@ -2195,7 +2272,7 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
       const container = document.getElementById('gridDemandas');
       if (!container) return;
 
-      let lista = [...demandasApp];
+      let lista = filtrarDemandasAtivas(demandasApp);
 
       if (filtroAtualDemandas === 'ativas') {
         lista = lista.filter(d => !d.concluida);
@@ -2881,7 +2958,10 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
           ? `Entregue (${dataFmt})${atrasada ? ' — com atraso' : ''}`
           : (expirado ? 'Não entregue — prazo encerrado' : 'Pendente');
         const ehMeu = a.chave === minhaChave ? ' meu-alvo' : '';
-        const link = e.link ? `<a href="${escapeHtml(e.link)}" target="_blank" rel="noopener" class="ms-1" title="Abrir entrega" onclick="event.stopPropagation()"><i class="bi bi-box-arrow-up-right"></i></a>` : '';
+        const podeVerLink = document.body.classList.contains('modo-docente-ativo') || a.chave === minhaChave;
+        const link = podeVerLink
+          ? separarLinksEntrega(e.link).map((url, i, arr) => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener" class="ms-1" title="Abrir entrega${arr.length > 1 ? ' ' + (i + 1) + ' de ' + arr.length : ''}: ${escapeHtml(url)}" onclick="event.stopPropagation()"><i class="bi bi-box-arrow-up-right"></i></a>`).join('')
+          : '';
         return `<button type="button" class="alvo-chip ${estado}${ehMeu}" title="${escapeHtml(titulo)}"
                   onclick="alternarEntregaAlvoDocente('${d.id}', '${escapeHtml(a.chave)}')">
                   <i class="bi ${icone}"></i> ${escapeHtml(a.rotulo)}${link}
@@ -2892,6 +2972,7 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
         <div class="minha-entrega-box">
           <span><i class="bi bi-person-check-fill me-1"></i>
             ${minhaEntrega.entregue ? 'Sua entrega foi registrada.' : (expirado ? 'Prazo encerrado — fale com o professor.' : 'Esta demanda está atribuída a você.')}
+            ${minhaEntrega.entregue && separarLinksEntrega(minhaEntrega.link).length ? `<span class="d-block small text-muted mt-1">${separarLinksEntrega(minhaEntrega.link).map(url => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener" class="me-2"><i class="bi bi-github me-1"></i>${escapeHtml(url.replace(/^https?:\/\//i, ''))}</a>`).join('')}</span>` : ''}
           </span>
           ${(!d.concluida && (!expirado || minhaEntrega.entregue)) ? `
           <button type="button" class="btn btn-sm btn-primary" onclick="registrarMinhaEntrega('${d.id}')">
@@ -2971,8 +3052,12 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
         entregas: d.entregas || {},
         notificarEmail: false
       }).then(() => {
+        showToast('Sincronizado online', `Status de entrega em ${d.id} gravado na planilha Google.`, 'fa-solid fa-cloud-arrow-up text-success');
         setTimeout(() => sincronizarComBackendAppsScript(false), 1200);
-      }).catch(err => console.warn('Aviso ao salvar entrega docente na planilha:', err));
+      }).catch(err => {
+        console.warn('Erro ao salvar entrega docente na planilha:', err);
+        showToast('Erro ao gravar online', `A entrega de ${d.id} não foi confirmada na planilha (${err.message || err}). Tente sincronizar novamente.`, 'fa-solid fa-triangle-exclamation text-danger');
+      });
     }
 
     function registrarMinhaEntrega(demandaId) {
@@ -2988,10 +3073,32 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
         showToast('Prazo encerrado', 'O prazo desta demanda já terminou.', 'fa-solid fa-lock text-danger');
         return;
       }
-      const link = prompt('Cole o link da entrega (GitHub, GitHub Pages, Drive, Moodle...):', atual.link || 'https://');
+      const ehEntregaGithub = d.id === DEMANDA_GITHUB_ID;
+      const link = ehEntregaGithub
+        ? prompt('Cole o link do seu repositório GitHub.\nSe tiver mais de um, separe com ponto e vírgula (;).\nEx.: https://github.com/usuario/repo1; https://github.com/usuario/repo2', atual.link || 'https://github.com/')
+        : prompt('Cole o link da entrega (GitHub, GitHub Pages, Drive, Moodle...):', atual.link || 'https://');
       if (link === null) return;
-      const limpo = link.trim();
-      if (!/^https?:\/\/\S+\.\S+/.test(limpo)) {
+      let limpo = link.trim();
+      if (ehEntregaGithub) {
+        const { links, invalidos } = normalizarLinksGithub(limpo);
+        if (invalidos.length) {
+          showToast('Link inválido', `Use links do GitHub começando com https://github.com/ (separados por ";"). Não reconhecido: ${invalidos.slice(0, 2).join(' | ')}`, 'fa-solid fa-link-slash text-danger');
+          return;
+        }
+        if (!links.length) {
+          showToast('Nenhum link informado', 'Cole pelo menos um link de repositório do GitHub.', 'fa-solid fa-link-slash text-danger');
+          return;
+        }
+        if (links.length > LIMITE_LINKS_GITHUB) {
+          showToast('Links demais', `Informe no máximo ${LIMITE_LINKS_GITHUB} repositórios.`, 'fa-solid fa-link-slash text-danger');
+          return;
+        }
+        limpo = links.join('; ');
+        if (limpo.length > 480) {
+          showToast('Texto longo demais', 'A lista de links passou do limite. Remova links repetidos ou desnecessários.', 'fa-solid fa-link-slash text-danger');
+          return;
+        }
+      } else if (!/^https?:\/\/\S+\.\S+/.test(limpo)) {
         showToast('Link inválido', 'Informe um endereço começando com http:// ou https://', 'fa-solid fa-link-slash text-danger');
         return;
       }
@@ -3003,7 +3110,7 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
       };
 
       // Se for entrega de DEM-SNCT-C1, DEM-SNCT-C2 ou DEM-SNCT-01, espelha automaticamente na Frente SNCT do estudante
-      const frenteDoAluno = demandasSnctApp.find(f =>
+      const frenteDoAluno = ehEntregaGithub ? null : demandasSnctApp.find(f =>
         Array.isArray(f.membros) && f.membros.some(m =>
           String(m.alunoId) === String(aluno.id) ||
           (m.matricula && aluno.matricula && String(m.matricula) === String(aluno.matricula)) ||
@@ -3034,7 +3141,7 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
       salvarDadosDemandas();
       renderizarDemandas();
       renderizarAreaDocente();
-      showToast('Entrega registrada', `Entrega de ${d.id} salva e enviada para a planilha!`);
+      showToast('Enviando entrega...', `Gravando entrega de ${d.id} na planilha online...`, 'fa-solid fa-cloud-arrow-up text-primary');
 
       // Envia tanto via criarDemanda (para garantir que a linha exista na aba Demandas com entregas_json) quanto concluirDemanda (para notificar o docente)
       chamarApiAppsScript('criarDemanda', {
@@ -3068,8 +3175,12 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
           horaPrazo: d.horaPrazo || '23:59'
         });
       }).then(() => {
+        showToast('Entrega gravada online!', `Entrega de ${d.id} confirmada na planilha oficial!`, 'fa-solid fa-circle-check text-success');
         setTimeout(() => sincronizarComBackendAppsScript(false), 1200);
-      }).catch(err => console.warn('Aviso ao sincronizar entrega na planilha:', err));
+      }).catch(err => {
+        console.warn('Falha ao gravar entrega na planilha:', err);
+        showToast('Falha ao gravar online', `Não foi possível confirmar ${d.id} na planilha online (${err.message || err}). Verifique sua conexão e envie novamente.`, 'fa-solid fa-triangle-exclamation text-danger');
+      });
     }
 
     // ---- Modal: seleção de grupos / estudantes ----
@@ -6490,9 +6601,9 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
       salvarDemandasSNCT();
       renderizarQuadroDemandasSNCT();
 
-      showToast("Link Atualizado", "O link do entregável da sua frente foi salvo e sincronizado com a planilha!", "bi bi-link-45deg text-success");
+      showToast("Enviando link...", "Gravando link da frente na planilha online...", "fa-solid fa-cloud-arrow-up text-primary");
 
-      // Sincronização assíncrona do link de entrega com backend Google Apps Script
+      // Sincronização online obrigatória do link de entrega com backend Google Apps Script
       chamarApiAppsScript('salvar_link_entrega_snct', {
         frenteId: demandaId,
         alunoId: String(usuarioLogadoGoogle.alunoId),
@@ -6501,10 +6612,11 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
         email: usuarioLogadoGoogle.email || membro.email || '',
         linkEntrega: linkLimpo
       }).then(() => {
-        console.log("Link de entrega gravado na planilha Google Sheets com sucesso!");
+        showToast("Link gravado online!", "O link do entregável da sua frente foi confirmado na planilha oficial!", "bi bi-link-45deg text-success");
         setTimeout(() => sincronizarComBackendAppsScript(false), 1200);
       }).catch(e => {
-        console.warn("Aviso ao salvar link de entrega no Apps Script:", e);
+        console.warn("Falha ao salvar link de entrega no Apps Script:", e);
+        showToast("Erro ao gravar online", `Não foi possível salvar o link na planilha online (${e.message || e}). Tente novamente.`, "fa-solid fa-triangle-exclamation text-danger");
       });
     }
 
@@ -7038,6 +7150,8 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
 
       document.body.classList.remove('modo-docente-ativo');
       atualizarUIModoDocente(false);
+      resetarControleAutoOverlay();
+      avaliarPendenciasEstudante({ abrirAutomaticamente: false });
       atualizarInterfaceUsuarioGoogle();
       popularSelectEstudantesVotacao();
       renderizarPainelVotacao();
@@ -7080,7 +7194,7 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
 
         if (Array.isArray(data.demandas)) {
           receberAtualizacaoCronograma(data.demandas);
-          data.demandas = data.demandas.filter(registro => !ehRegistroCronograma(registro));
+          data.demandas = filtrarDemandasAtivas(data.demandas.filter(registro => !ehRegistroCronograma(registro)));
         }
         let mudou = false;
 
@@ -7774,6 +7888,33 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
     // =========================================================================
     // NAVEGAÇÃO ENTRE ABAS
     // =========================================================================
+    // Link direto para a entrega final (#entrega-github): abre a aba Demandas e destaca o card.
+    function irParaEntregaGithub() {
+      filtroAtualDemandas = 'todas';
+      showTab('tab-demandas', false);
+      try { history.replaceState(null, '', '#entrega-github'); } catch (e) {}
+      let tentativas = 0;
+      const destacar = () => {
+        const card = document.getElementById('demanda-card-' + DEMANDA_GITHUB_ID);
+        if (!card) {
+          if (tentativas++ < 20) setTimeout(destacar, 150);
+          return;
+        }
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        card.classList.add('demanda-destaque-entrega');
+        setTimeout(() => card.classList.remove('demanda-destaque-entrega'), 4000);
+      };
+      destacar();
+    }
+
+    // Esconde o aviso de topo depois do prazo da entrega final.
+    function atualizarAvisoEntregaFinal() {
+      const aviso = document.getElementById('avisoEntregaFinal');
+      if (!aviso) return;
+      const dem = demandasApp.find(d => d.id === DEMANDA_GITHUB_ID) || DEMANDA_ENTREGA_GITHUB;
+      aviso.style.display = prazoExpirado(dem) ? 'none' : '';
+    }
+
     function showTab(tabId, shouldScroll = true) {
       const isDocente = document.body.classList.contains('modo-docente-ativo');
       const config = obterConfigVisibilidadeModulos();
@@ -8147,6 +8288,12 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
         destacarRoteiro: cardId => aplicarDestaqueCard(cardId, false),
         toast: showToast
       });
+      inicializarOverlayPendencias({
+        obterUsuario: () => usuarioLogadoGoogle,
+        ehDocente: () => document.body.classList.contains('modo-docente-ativo') && ehModoDocenteAutorizado(),
+        obterDemandas: () => demandasApp,
+        abrirAba: (tabId) => showTab(tabId)
+      });
       inicializarSistemaAvaliacao({
         obterAlunos: () => alunosApp,
         obterUsuario: () => usuarioLogadoGoogle,
@@ -8158,6 +8305,9 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
             popularSelectEstudantesVotacao();
             renderizarAreaDocente();
           }
+        },
+        aoAtualizarEstadoAluno: (_est, permitirAuto) => {
+          avaliarPendenciasEstudante({ abrirAutomaticamente: Boolean(permitirAuto) });
         },
         iniciarLoginGoogle: () => iniciarLoginGoogle()
       });
@@ -8177,9 +8327,15 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
 
       // Verificar hash da URL na carga (ex: #tab-demandas ou #tab-avaliacao)
       const hash = window.location.hash ? window.location.hash.substring(1) : "";
-      if (hash && document.getElementById(hash)) {
+      atualizarAvisoEntregaFinal();
+      if (hash === 'entrega-github') {
+        irParaEntregaGithub();
+      } else if (hash && document.getElementById(hash)) {
         showTab(hash, false);
       }
+      window.addEventListener('hashchange', () => {
+        if (window.location.hash === '#entrega-github') irParaEntregaGithub();
+      });
     });
 
 
@@ -8187,6 +8343,7 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
 // REGISTRO DE COMPATIBILIDADE GLOBAL PARA HANDLERS INLINE NO DOM
 // =========================================================================
 const funcoesGlobais = {
+  irParaEntregaGithub,
   abrirAreaDocenteDireto,
   abrirPainelFrentesGestao,
   abrirModalAlterarPrazoDemanda,
@@ -8212,6 +8369,7 @@ const funcoesGlobais = {
   alocarAlunoEmFrenteDocente,
   alterarEquipeAlunoRapido,
   alternarConclusaoDemanda,
+  abrirOverlayPendencias,
   alternarStatusEncerradoMural,
   alternarDestaqueCard,
   alternarDetalhesCardRoteiro,

@@ -4,7 +4,7 @@
  */
 
 import { escapeHtml } from "../utils/formatters.js";
-import { obterModeloRubricaParaDemanda, obterDimensoesRubricaParaDemanda } from "../config/rubricasData.js?v=20261210_aval4";
+import { obterModeloRubricaParaDemanda, obterDimensoesRubricaParaDemanda } from "../config/rubricasData.js?v=20261211_aval6";
 
 export function gerarTextoDevolutiva(demandaId, equipeNome, demandas = [], avaliacoes = [], alunos = []) {
   const dem = demandas.find(d => d.id === demandaId) || { id: demandaId, titulo: demandaId, instrumento: 'A2' };

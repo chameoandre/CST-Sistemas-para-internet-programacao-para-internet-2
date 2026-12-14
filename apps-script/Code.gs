@@ -307,12 +307,29 @@ function doPost(e) {
 
     if (acao === 'minhas_avaliacoes') {
       var uAluno = autenticarGoogle_(req.idToken);
-      return jsonResponse(montarMinhasAvaliacoes_(ss, uAluno));
+      return jsonResponse(montarMinhasAvaliacoes_(ss, uAluno, req.matricula || ''));
     }
 
     if (acao === 'enviar_link_estudante') {
       var uAlunoLink = autenticarGoogle_(req.idToken);
       return jsonResponse(enviarLinkEstudantePrivado_(ss, uAlunoLink, req));
+    }
+
+    if (acao === 'registrar_visto_pendencia') {
+      var uAlunoVisto = autenticarGoogle_(req.idToken);
+      return jsonResponse(registrarVistoPendenciaPrivado_(ss, uAlunoVisto, req));
+    }
+
+    if (acao === 'criar_aviso_direcionado') {
+      var uDocAviso = autenticarGoogle_(req.idToken);
+      exigirDocente_(uDocAviso);
+      return jsonResponse(criarAvisoDirecionadoPrivado_(ss, uDocAviso, req));
+    }
+
+    if (acao === 'remover_aviso_direcionado') {
+      var uDocRemAviso = autenticarGoogle_(req.idToken);
+      exigirDocente_(uDocRemAviso);
+      return jsonResponse(removerAvisoDirecionadoPrivado_(ss, uDocRemAviso, req));
     }
 
     if (acao === 'salvar_entrega_roteiro') {
@@ -665,6 +682,14 @@ function criarOuSalvarDemanda_(ss, body) {
   ];
 
   if (linhaExistente > 1) {
+    // Mescla as entregas já gravadas com as recebidas: cada navegador só conhece a
+    // própria cópia, e sobrescrever tudo apagaria entregas de outros estudantes.
+    var entregasAntigas = {};
+    try { entregasAntigas = JSON.parse(String(dados[linhaExistente - 1][16] || '{}')) || {}; } catch (eM) { entregasAntigas = {}; }
+    var entregasRecebidas = {};
+    try { entregasRecebidas = JSON.parse(entregasJson) || {}; } catch (eR) { entregasRecebidas = {}; }
+    Object.keys(entregasRecebidas).forEach(function (ch) { entregasAntigas[ch] = entregasRecebidas[ch]; });
+    linhaValores[16] = JSON.stringify(entregasAntigas);
     aba.getRange(linhaExistente, 1, 1, CAB_DEMANDAS.length).setValues([linhaValores]);
   } else {
     aba.appendRow(linhaValores);
@@ -844,6 +869,35 @@ function notificarDemanda_(ss, body) {
   return { ok: true, id: demandaId, tipo: tipo, totalEnviados: totalEnviados };
 }
 
+// Fechamento 2026/2: demandas antigas ficam na planilha (histórico), mas não são mais servidas.
+var DEMANDAS_ARQUIVADAS_ = [
+  'DEM-SNCT-01', 'DEM-SNCT-C1', 'DEM-SNCT-C2', 'DEM-SNCT-E3', 'DEM-SNCT-E4', 'DEM-SNCT-E5',
+  'DEM-01', 'DEM-02', 'DEM-03', 'DEM-04',
+  'DEM-08', 'DEM-09', 'DEM-10', 'DEM-11', 'DEM-16', 'DEM-17',
+  'REC-01', 'REC-ENTREGAS-2026'
+];
+var DEMANDA_GITHUB_ID_ = 'DEM-ENTREGA-GITHUB';
+
+// Aceita um ou mais links do GitHub separados por ";" e devolve "link1; link2".
+function normalizarLinksGithub_(texto) {
+  var partes = String(texto || '').replace(/^'/, '').split(';');
+  var links = [];
+  for (var i = 0; i < partes.length; i++) {
+    var p = partes[i].trim().replace(/\/+$/, '').replace(/\.git$/i, '');
+    if (!p) continue;
+    var ehRepo = /^https:\/\/(www\.)?github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(\/[^\s;<>"'`]*)?$/i.test(p);
+    var ehPages = /^https:\/\/[A-Za-z0-9-]+\.github\.io(\/[^\s;<>"'`]*)?$/i.test(p);
+    if (!ehRepo && !ehPages) {
+      throw new Error('Link não reconhecido como GitHub: ' + p.slice(0, 80) + '. Use https://github.com/usuario/repositorio e separe vários links com ";".');
+    }
+    var repetido = links.some(function (l) { return l.toLowerCase() === p.toLowerCase(); });
+    if (!repetido) links.push(p);
+  }
+  if (!links.length) throw new Error('Informe pelo menos um link de repositório do GitHub.');
+  if (links.length > 10) throw new Error('Informe no máximo 10 repositórios.');
+  return links.join('; ');
+}
+
 function concluirDemanda_(ss, body) {
   var demandaId = String(body.demandaId || body.id || '').trim();
   if (!demandaId) throw new Error('Demanda não informada.');
@@ -856,6 +910,9 @@ function concluirDemanda_(ss, body) {
   var autor = seguro_(body.autor || body.alunoNome || 'Estudante', 120);
   var emailAutor = String(body.email || '').trim();
   var evidencia = seguro_(body.evidencia || body.link || body.texto || '', 500);
+  if (demandaId.toUpperCase() === DEMANDA_GITHUB_ID_) {
+    evidencia = normalizarLinksGithub_(evidencia);
+  }
   var chaveAlvo = String(body.chaveAlvo || '').trim();
   var tituloDemanda = demandaId;
 
@@ -955,6 +1012,7 @@ function lerDemandasPublicas_(ss) {
   var list = [];
   for (var i = 1; i < dados.length; i++) {
     if (!dados[i][0]) continue;
+    if (DEMANDAS_ARQUIVADAS_.indexOf(String(dados[i][0]).trim().toUpperCase()) >= 0) continue;
     var atrib = {};
     var entregas = {};
     try { atrib = JSON.parse(String(dados[i][15] || '{}')); } catch (e) { atrib = {}; }
@@ -1736,6 +1794,8 @@ var CAB_AVAL_CONFIG = ['chave', 'valor'];
 var CAB_AVAL_ENTREGAS = ['chave', 'aluno_id', 'roteiro_id', 'status', 'link', 'data_entrega', 'observacao', 'nota', 'atualizado_em', 'docente'];
 var CAB_AVAL_NOTAS = ['chave', 'aluno_id', 'instrumento', 'nota', 'observacao', 'dimensoes_json', 'atualizado_em', 'docente'];
 var CAB_AVAL_HIST = ['data_hora', 'docente', 'item', 'alvo', 'anterior', 'novo'];
+var CAB_AVAL_AVISOS = ['id', 'criado_em', 'docente', 'alvo_tipo', 'aluno_id', 'titulo', 'mensagem', 'link_acao', 'ativo'];
+var CAB_AVAL_VISTOS = ['chave', 'aluno_id', 'item_id', 'acao', 'visto_em'];
 
 var ROTEIROS_AVAL_PADRAO = [
   { id: 'R01', codigo: 'Roteiro 01', curto: 'R01', titulo: 'Bootstrap 5 & Layout Responsivo', descricao: 'Layout mobile-first com grid de 12 colunas, cards modulares e formulários estilizados em Bootstrap 5.', origem: 'repositorio', prazo: '', peso: 1, ativo: true, publicado: false },
@@ -1833,7 +1893,9 @@ function garantirAbasAvaliacaoPrivadas_(ss) {
     { nome: 'Aval_Config', cab: CAB_AVAL_CONFIG, cor: '#1e3a8a' },
     { nome: 'Aval_Entregas', cab: CAB_AVAL_ENTREGAS, cor: '#0f766e' },
     { nome: 'Aval_Notas', cab: CAB_AVAL_NOTAS, cor: '#047857' },
-    { nome: 'Aval_Historico', cab: CAB_AVAL_HIST, cor: '#475569' }
+    { nome: 'Aval_Historico', cab: CAB_AVAL_HIST, cor: '#475569' },
+    { nome: 'Aval_Avisos', cab: CAB_AVAL_AVISOS, cor: '#b45309' },
+    { nome: 'Aval_Vistos', cab: CAB_AVAL_VISTOS, cor: '#6d28d9' }
   ];
   abas.forEach(function (spec) {
     var aba = obterOuCriarAba(ss, spec.nome);
@@ -1967,6 +2029,36 @@ function lerHistoricoPrivado_(ss) {
   return linhas.reverse().slice(0, 80);
 }
 
+function lerAvisosPrivados_(ss) {
+  garantirAbasAvaliacaoPrivadas_(ss);
+  return lerAbaComoObjetos(ss.getSheetByName('Aval_Avisos')).map(function (a) {
+    return {
+      id: String(a.id || '').trim(),
+      criadoEm: String(a.criado_em || ''),
+      docente: String(a.docente || ''),
+      alvoTipo: String(a.alvo_tipo || 'turma').trim().toLowerCase() === 'aluno' ? 'aluno' : 'turma',
+      alunoId: String(a.aluno_id || '').trim(),
+      titulo: String(a.titulo || '').trim(),
+      mensagem: String(a.mensagem || '').trim(),
+      linkAcao: String(a.link_acao || '').trim(),
+      ativo: String(a.ativo) !== 'false' && a.ativo !== false
+    };
+  }).filter(function (a) { return a.id && a.titulo; });
+}
+
+function lerVistosPrivados_(ss) {
+  garantirAbasAvaliacaoPrivadas_(ss);
+  return lerAbaComoObjetos(ss.getSheetByName('Aval_Vistos')).map(function (v) {
+    return {
+      chave: String(v.chave || ''),
+      alunoId: String(v.aluno_id || '').trim(),
+      itemId: String(v.item_id || '').trim(),
+      acao: String(v.acao || 'visto').trim(),
+      vistoEm: String(v.visto_em || '')
+    };
+  }).filter(function (v) { return v.alunoId && v.itemId; });
+}
+
 function montarPainelAvaliacaoDocente_(ss) {
   var cfg = lerConfigAval_(ss);
   return {
@@ -1976,6 +2068,8 @@ function montarPainelAvaliacaoDocente_(ss) {
       publicacao: cfg.publicacao,
       entregas: lerEntregasPrivadas_(ss),
       alunos: lerAlunosPrivados_(ss),
+      avisos: lerAvisosPrivados_(ss),
+      vistos: lerVistosPrivados_(ss),
       historico: lerHistoricoPrivado_(ss)
     }
   };
@@ -1994,16 +2088,56 @@ function arred1Aval_(n) {
   return n === null || n === undefined || isNaN(n) ? null : Math.round((Number(n) + 1e-9) * 10) / 10;
 }
 
-function montarMinhasAvaliacoes_(ss, usuario) {
-  var cfg = lerConfigAval_(ss);
-  var alunos = lerAlunosPrivados_(ss);
-  var aluno = null;
+function normalizarNomeAval_(s) {
+  return String(s || '').toLowerCase()
+    .replace(/[áàâãä]/g, 'a').replace(/[éèêë]/g, 'e').replace(/[íìîï]/g, 'i')
+    .replace(/[óòôõö]/g, 'o').replace(/[úùûü]/g, 'u').replace(/ç/g, 'c')
+    .replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function localizarAlunoAutenticado_(alunos, usuario, matriculaHint) {
+  if (!usuario || !usuario.email) return null;
+  var email = String(usuario.email).toLowerCase().trim();
+  // 1. Correspondência exata de e-mail
   for (var i = 0; i < alunos.length; i++) {
-    if (alunos[i].email && alunos[i].email === usuario.email) {
-      aluno = alunos[i];
-      break;
+    if (alunos[i].email && alunos[i].email === email) return alunos[i];
+  }
+  // 2. Correspondência por nome verificado do Google (para contas Hotmail/Outlook/IFFar no SIGAA)
+  var nomeNorm = normalizarNomeAval_(usuario.nome);
+  if (nomeNorm) {
+    for (var j = 0; j < alunos.length; j++) {
+      if (normalizarNomeAval_(alunos[j].nome) === nomeNorm) return alunos[j];
+    }
+    var partes = nomeNorm.split(' ').filter(function (p) { return p.length > 2; });
+    if (partes.length >= 2) {
+      var primeiro = partes[0];
+      var ultimo = partes[partes.length - 1];
+      var cand = alunos.filter(function (a) {
+        var an = normalizarNomeAval_(a.nome);
+        return an.indexOf(primeiro) === 0 && an.indexOf(ultimo) >= 0;
+      });
+      if (cand.length === 1) return cand[0];
     }
   }
+  // 3. Matrícula acompanhada de correspondência de primeiro ou último nome do Google verificado
+  var mat = String(matriculaHint || '').trim();
+  if (mat && nomeNorm) {
+    var partesM = nomeNorm.split(' ').filter(function (p) { return p.length > 2; });
+    for (var k = 0; k < alunos.length; k++) {
+      if (alunos[k].matricula && String(alunos[k].matricula).trim() === mat) {
+        var anM = normalizarNomeAval_(alunos[k].nome);
+        var bateNome = partesM.some(function (p) { return anM.indexOf(p) >= 0; });
+        if (bateNome) return alunos[k];
+      }
+    }
+  }
+  return null;
+}
+
+function montarMinhasAvaliacoes_(ss, usuario, matriculaHint) {
+  var cfg = lerConfigAval_(ss);
+  var alunos = lerAlunosPrivados_(ss);
+  var aluno = localizarAlunoAutenticado_(alunos, usuario, matriculaHint);
   if (!aluno) {
     return { ok: true, minhas: { vinculado: false } };
   }
@@ -2063,6 +2197,14 @@ function montarMinhasAvaliacoes_(ss, usuario) {
     };
   }
 
+  var avisosAluno = lerAvisosPrivados_(ss).filter(function (av) {
+    if (!av.ativo) return false;
+    return av.alvoTipo === 'turma' || (av.alvoTipo === 'aluno' && av.alunoId === aluno.id);
+  });
+  var vistosAluno = lerVistosPrivados_(ss).filter(function (v) {
+    return v.alunoId === aluno.id;
+  });
+
   return {
     ok: true,
     minhas: {
@@ -2075,6 +2217,8 @@ function montarMinhasAvaliacoes_(ss, usuario) {
         ativo: aluno.ativo
       },
       entregas: entregasAluno,
+      avisos: avisosAluno,
+      vistos: vistosAluno,
       finalPublicado: Boolean(cfg.publicacao['final']),
       'final': finalObj
     }
@@ -2323,13 +2467,7 @@ function notificarAvaliacaoIndividualPrivada_(ss, usuario, req) {
 function enviarLinkEstudantePrivado_(ss, usuario, req) {
   garantirAbasAvaliacaoPrivadas_(ss);
   var alunos = lerAlunosPrivados_(ss);
-  var aluno = null;
-  for (var i = 0; i < alunos.length; i++) {
-    if (alunos[i].email && alunos[i].email === usuario.email) {
-      aluno = alunos[i];
-      break;
-    }
-  }
+  var aluno = localizarAlunoAutenticado_(alunos, usuario, req.matricula || '');
   if (!aluno) {
     throw new Error('Seu e-mail Google não está vinculado à turma. Fale com o professor.');
   }
@@ -2420,7 +2558,95 @@ function enviarLinkEstudantePrivado_(ss, usuario, req) {
       atualizados + ' atividade(s) · ' + link
     );
 
-    return montarMinhasAvaliacoes_(ss, usuario);
+    return montarMinhasAvaliacoes_(ss, usuario, req.matricula || '');
+  } finally {
+    trava.releaseLock();
+  }
+}
+
+function registrarVistoPendenciaPrivado_(ss, usuario, req) {
+  garantirAbasAvaliacaoPrivadas_(ss);
+  var alunos = lerAlunosPrivados_(ss);
+  var aluno = localizarAlunoAutenticado_(alunos, usuario, req.matricula || '');
+  if (!aluno) {
+    throw new Error('Seu e-mail Google não está vinculado à turma.');
+  }
+  var itemId = seguro_(req.itemId || '', 120);
+  if (!itemId) throw new Error('Identificador da pendência não informado.');
+  var acaoVisto = String(req.acaoVisto || req.acaoItem || 'visto').toLowerCase() === 'resolvido' ? 'resolvido' : 'visto';
+  var chave = aluno.id + '|' + itemId;
+  var agora = new Date().toISOString();
+
+  var trava = LockService.getScriptLock();
+  trava.waitLock(20000);
+  try {
+    var aba = ss.getSheetByName('Aval_Vistos');
+    var dados = aba.getDataRange().getValues();
+    var linhaIdx = -1;
+    for (var i = 1; i < dados.length; i++) {
+      if (String(dados[i][0]) === chave) {
+        linhaIdx = i + 1;
+        break;
+      }
+    }
+    var linha = [chave, aluno.id, itemId, acaoVisto, agora];
+    if (linhaIdx > 1) {
+      aba.getRange(linhaIdx, 1, 1, CAB_AVAL_VISTOS.length).setValues([linha]);
+    } else {
+      aba.appendRow(linha);
+    }
+    registrarHistAval_(ss, usuario, 'Pendência (' + acaoVisto + ')', aluno.nome, '', itemId);
+    return montarMinhasAvaliacoes_(ss, usuario, req.matricula || '');
+  } finally {
+    trava.releaseLock();
+  }
+}
+
+function criarAvisoDirecionadoPrivado_(ss, usuario, req) {
+  garantirAbasAvaliacaoPrivadas_(ss);
+  var titulo = seguro_(req.titulo || '', 160);
+  var mensagem = seguro_(req.mensagem || '', 1200);
+  if (!titulo || !mensagem) throw new Error('Informe título e mensagem do aviso.');
+  var alvoTipo = String(req.alvoTipo || 'turma').toLowerCase() === 'aluno' ? 'aluno' : 'turma';
+  var alunoId = alvoTipo === 'aluno' ? String(req.alunoId || '').trim() : '';
+  if (alvoTipo === 'aluno' && !alunoId) throw new Error('Selecione o estudante destinatário.');
+  var linkAcao = seguro_(req.linkAcao || '', 500);
+  if (linkAcao && !/^https?:\/\/|^#tab-/i.test(linkAcao)) {
+    throw new Error('Link de ação inválido. Use https://... ou deixe vazio.');
+  }
+  var id = 'AV-' + Date.now().toString(36).toUpperCase();
+  var agora = new Date().toISOString();
+  var docenteNome = seguro_(usuario.nome || usuario.email, 80);
+
+  var trava = LockService.getScriptLock();
+  trava.waitLock(20000);
+  try {
+    var aba = ss.getSheetByName('Aval_Avisos');
+    aba.appendRow([id, agora, docenteNome, alvoTipo, alunoId, titulo, mensagem, linkAcao, 'true']);
+    registrarHistAval_(ss, usuario, 'Aviso direcionado', alvoTipo === 'aluno' ? ('Aluno #' + alunoId) : 'Toda a turma', '', titulo);
+    return montarPainelAvaliacaoDocente_(ss);
+  } finally {
+    trava.releaseLock();
+  }
+}
+
+function removerAvisoDirecionadoPrivado_(ss, usuario, req) {
+  garantirAbasAvaliacaoPrivadas_(ss);
+  var avisoId = String(req.avisoId || '').trim();
+  if (!avisoId) throw new Error('Informe o aviso a encerrar.');
+  var trava = LockService.getScriptLock();
+  trava.waitLock(20000);
+  try {
+    var aba = ss.getSheetByName('Aval_Avisos');
+    var dados = aba.getDataRange().getValues();
+    for (var i = 1; i < dados.length; i++) {
+      if (String(dados[i][0]).trim() === avisoId) {
+        aba.getRange(i + 1, 9).setValue('false');
+        registrarHistAval_(ss, usuario, 'Aviso encerrado', avisoId, 'ativo', 'inativo');
+        break;
+      }
+    }
+    return montarPainelAvaliacaoDocente_(ss);
   } finally {
     trava.releaseLock();
   }
