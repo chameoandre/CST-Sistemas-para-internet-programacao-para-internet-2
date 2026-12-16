@@ -3689,6 +3689,20 @@
   .aviso-entrega-final__texto strong { font-size: var(--fs-body); }
   .aviso-entrega-final__texto span { color: var(--text-muted); }
   .aviso-entrega-final__botao { white-space: nowrap; }
+  /* Lista de entregas (docente) */
+  .lista-entregas-docente { margin: 0.5rem 0 0.25rem; font-size: var(--fs-body-sm); }
+  .lista-ent-tabela th { font-size: var(--fs-caption); color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+  .lista-ent-tabela td { vertical-align: top; }
+  .lista-ent-meta { font-size: var(--fs-caption); font-weight: 400; }
+  .lista-ent-status { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: var(--fs-caption); font-weight: 600; white-space: nowrap; }
+  .lista-ent-ok { background: rgba(22, 163, 74, 0.12); color: #15803d; }
+  .lista-ent-atraso { background: rgba(217, 119, 6, 0.14); color: #b45309; }
+  .lista-ent-alerta { background: rgba(220, 38, 38, 0.12); color: #b91c1c; }
+  .lista-ent-pend { background: rgba(100, 116, 139, 0.12); color: var(--text-muted); }
+  .lista-ent-repos { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+  .lista-ent-repo { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.1rem 0.5rem; border: 1px solid var(--border-color); border-radius: 6px; font-family: 'Fira Code', monospace; font-size: var(--fs-caption); text-decoration: none; }
+  .lista-ent-repo:hover { border-color: #2563eb; }
+  .lista-ent-qtd { display: inline-block; margin-bottom: 0.25rem; font-size: var(--fs-label); font-weight: 600; color: var(--text-muted); }
   .demanda-destaque-entrega { outline: 3px solid #d97706; outline-offset: 4px; border-radius: 12px; transition: outline-color 0.6s ease; }
 </style>
 </head>
@@ -7540,6 +7554,6 @@ Para consolidar os conteúdos de interface responsiva (Bootstrap 5), manipulaç�
   </footer>
 
   <!-- FRONTEND MODULARIZADO COM ES6 MODULES -->
-  <script type="module" src="js/app.js?v=20261214_github2"></script>
+  <script type="module" src="js/app.js?v=20261216_lista1"></script>
 </body>
 </html>

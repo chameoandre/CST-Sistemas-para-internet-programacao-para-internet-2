@@ -2397,7 +2397,7 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
                   <span class="fw-bold text-heading font-outfit">Avaliadas:</span> ${totalAvaliadas} / ${obterAlvosDemanda(d).length}
                 </div>
                 <div>
-                  <span class="fw-bold text-heading font-outfit">Deadline:</span> ${formatarData(d.prazo)} às ${d.horaPrazo || '23:59'}
+                  <span class="fw-bold text-heading font-outfit">Deadline:</span> ${formatarData(d.prazo)} às ${normalizarHoraPrazo(d.horaPrazo)}
                 </div>
               </div>
 
@@ -2615,7 +2615,7 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
 
       document.getElementById('inputAltPrazoDemandaId').value = d.id;
       document.getElementById('labelAltPrazoTituloDemanda').textContent = `${d.id} — ${d.titulo}`;
-      document.getElementById('labelAltPrazoEscopoDemanda').textContent = `Escopo: ${rotuloAtribuicao(d)} • Prazo atual: ${formatarData(d.prazo)} às ${d.horaPrazo || '23:59'}`;
+      document.getElementById('labelAltPrazoEscopoDemanda').textContent = `Escopo: ${rotuloAtribuicao(d)} • Prazo atual: ${formatarData(d.prazo)} às ${normalizarHoraPrazo(d.horaPrazo)}`;
       document.getElementById('inputAltNovoPrazo').value = d.prazo || '';
       document.getElementById('inputAltNovaHora').value = d.horaPrazo || '23:59';
       document.getElementById('checkAltNotificar').checked = true;
@@ -2728,7 +2728,7 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
 
       document.getElementById('inputComunicadoDemandaId').value = d.id;
       document.getElementById('labelComunicadoTituloDemanda').textContent = `${d.id} — ${d.titulo}`;
-      document.getElementById('labelComunicadoEscopoDemanda').textContent = `Escopo: ${rotuloAtribuicao(d)} • Prazo: ${formatarData(d.prazo)} às ${d.horaPrazo || '23:59'}`;
+      document.getElementById('labelComunicadoEscopoDemanda').textContent = `Escopo: ${rotuloAtribuicao(d)} • Prazo: ${formatarData(d.prazo)} às ${normalizarHoraPrazo(d.horaPrazo)}`;
       document.getElementById('inputComunicadoMensagem').value = '';
 
       document.getElementById('modalComunicadoDemandaOverlay').classList.add('active');
@@ -2876,10 +2876,18 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
       return d.entregas[chave] || { entregue: false, link: '', dataEntrega: '' };
     }
 
+    // A planilha converte "23:59" em data ("Sat Dec 30 1899 23:59..."): extrai só HH:MM.
+    function normalizarHoraPrazo(hora) {
+      const m = String(hora || '').trim().match(/^(\d{1,2}):(\d{2})$/); // datas convertidas pela planilha caem em 23:59
+      if (!m) return '23:59';
+      const h = Math.min(23, parseInt(m[1], 10));
+      return `${String(h).padStart(2, '0')}:${m[2]}`;
+    }
+
     function obterDataPrazo(d) {
       const norm = normalizarPrazo(d.prazo);
       if (!norm) return new Date(8640000000000000);
-      const dt = new Date(`${norm}T${d.horaPrazo || '23:59'}:59`);
+      const dt = new Date(`${norm}T${normalizarHoraPrazo(d.horaPrazo)}:59`);
       return isNaN(dt.getTime()) ? new Date(8640000000000000) : dt;
     }
 
@@ -2935,6 +2943,109 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
 
     function demandaAtribuidaAoAluno(d, aluno) {
       return chaveDoAlunoNaDemanda(d, aluno) !== null;
+    }
+
+    // ---- Visão em lista das entregas (somente docente) ----
+    const STORAGE_KEY_VISAO_ENTREGAS = 'progweb2_visao_entregas_docente';
+    let filtroListaEntregas = 'todos';
+
+    function obterVisaoEntregas() {
+      try { return localStorage.getItem(STORAGE_KEY_VISAO_ENTREGAS) === 'chips' ? 'chips' : 'lista'; } catch (e) { return 'lista'; }
+    }
+
+    function alternarVisaoEntregas(visao) {
+      try { localStorage.setItem(STORAGE_KEY_VISAO_ENTREGAS, visao === 'chips' ? 'chips' : 'lista'); } catch (e) {}
+      renderizarDemandas();
+    }
+
+    function definirFiltroListaEntregas(filtro) {
+      filtroListaEntregas = ['entregues', 'pendentes'].includes(filtro) ? filtro : 'todos';
+      renderizarDemandas();
+    }
+
+    function rotuloRepositorio(url) {
+      const s = String(url || '').replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
+      const gh = s.match(/^github\.com\/([^\/]+\/[^\/]+)/i);
+      return gh ? gh[1] : s;
+    }
+
+    function linhasListaEntregas(d) {
+      return obterAlvosDemanda(d).map(a => {
+        const e = obterEntregaAlvo(d, a.chave);
+        const dt = e.dataEntrega ? new Date(e.dataEntrega) : null;
+        const dataValida = dt && !isNaN(dt.getTime());
+        const atrasada = Boolean(e.entregue && dataValida && d.prazo && dt > obterDataPrazo(d));
+        const links = separarLinksEntrega(e.link);
+        let situacao = 'pendente';
+        if (e.entregue) situacao = !links.length ? 'sem-link' : (atrasada ? 'atrasada' : 'entregue');
+        return { chave: a.chave, nome: a.rotulo, entregue: Boolean(e.entregue), situacao, dt: dataValida ? dt : null, links, registradoPor: e.registradoPor || '' };
+      }).sort((x, y) => {
+        if (x.entregue !== y.entregue) return x.entregue ? -1 : 1;
+        if (x.entregue && x.dt && y.dt) return x.dt - y.dt;
+        return x.nome.localeCompare(y.nome, 'pt-BR');
+      });
+    }
+
+    function montarListaEntregasDocente(d) {
+      const linhas = linhasListaEntregas(d);
+      const nEnt = linhas.filter(l => l.entregue).length;
+      const nPend = linhas.length - nEnt;
+      const visiveis = linhas.filter(l => filtroListaEntregas === 'todos' || (filtroListaEntregas === 'entregues' ? l.entregue : !l.entregue));
+      const SIT = {
+        entregue: ['lista-ent-ok', 'bi-check-circle-fill', 'Entregue'],
+        atrasada: ['lista-ent-atraso', 'bi-clock-history', 'Com atraso'],
+        'sem-link': ['lista-ent-alerta', 'bi-exclamation-triangle-fill', 'Sem link'],
+        pendente: ['lista-ent-pend', 'bi-circle', prazoExpirado(d) ? 'Não entregue' : 'Pendente']
+      };
+      const btnFiltro = (id, rot, n) => `<button type="button" class="btn btn-sm ${filtroListaEntregas === id ? 'btn-primary' : 'btn-outline-primary'}" onclick="definirFiltroListaEntregas('${id}')">${rot} <span class="badge ${filtroListaEntregas === id ? 'bg-light text-dark' : 'bg-primary-subtle text-primary'} ms-1">${n}</span></button>`;
+      const corpo = visiveis.map((l, i) => {
+        const [cls, ico, rot] = SIT[l.situacao];
+        const dataTxt = l.dt ? l.dt.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+        const repos = l.links.length
+          ? l.links.map(url => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener" class="lista-ent-repo" title="${escapeHtml(url)}"><i class="bi bi-github"></i>${escapeHtml(rotuloRepositorio(url))}</a>`).join('')
+          : '<span class="text-muted">—</span>';
+        const origem = l.entregue && l.registradoPor && l.registradoPor !== l.nome ? `<span class="d-block text-muted lista-ent-meta">registrado por ${escapeHtml(l.registradoPor)}</span>` : '';
+        return `<tr>
+          <td class="text-muted">${i + 1}</td>
+          <td class="fw-semibold">${escapeHtml(l.nome)}${origem}</td>
+          <td><span class="lista-ent-status ${cls}"><i class="bi ${ico}"></i> ${rot}</span></td>
+          <td class="text-nowrap">${dataTxt}</td>
+          <td>${l.links.length > 1 ? `<span class="lista-ent-qtd">${l.links.length} repos</span>` : ''}<div class="lista-ent-repos">${repos}</div></td>
+        </tr>`;
+      }).join('');
+      return `
+        <div class="lista-entregas-docente">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div class="btn-group" role="group" aria-label="Filtrar entregas">
+              ${btnFiltro('todos', 'Todos', linhas.length)}${btnFiltro('entregues', 'Entregues', nEnt)}${btnFiltro('pendentes', 'Pendentes', nPend)}
+            </div>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="copiarListaEntregas('${d.id}')" title="Copia a lista para colar numa planilha"><i class="bi bi-clipboard me-1"></i>Copiar lista</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="alternarVisaoEntregas('chips')" title="Voltar para a visão em etiquetas"><i class="bi bi-grid-3x2-gap me-1"></i>Ver em etiquetas</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 lista-ent-tabela">
+              <thead><tr><th>#</th><th>Estudante</th><th>Situação</th><th>Entregue em</th><th>Repositório(s)</th></tr></thead>
+              <tbody>${corpo || '<tr><td colspan="5" class="text-muted">Nenhum estudante neste filtro.</td></tr>'}</tbody>
+            </table>
+          </div>
+        </div>`;
+    }
+
+    async function copiarListaEntregas(demandaId) {
+      const d = demandasApp.find(item => item.id === demandaId);
+      if (!d) return;
+      const rot = { entregue: 'Entregue', atrasada: 'Com atraso', 'sem-link': 'Sem link', pendente: 'Pendente' };
+      const tsv = ['Estudante\tSituação\tEntregue em\tQtd. repositórios\tRepositórios']
+        .concat(linhasListaEntregas(d).map(l => [l.nome, rot[l.situacao], l.dt ? l.dt.toLocaleString('pt-BR') : '', l.links.length, l.links.join(' ; ')].join('\t')))
+        .join('\n');
+      try {
+        await navigator.clipboard.writeText(tsv);
+        showToast('Lista copiada', 'Cole numa planilha (Ctrl+V / Cmd+V): uma linha por estudante.', 'bi bi-clipboard-check text-success');
+      } catch (e) {
+        prompt('Copie a lista abaixo:', tsv);
+      }
     }
 
     function renderizarPainelAtribuicao(d) {
@@ -2997,12 +3108,14 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
           <div class="progress mb-2" style="height: 6px;" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
             <div class="progress-bar bg-success" style="width: ${pct}%"></div>
           </div>
+          ${document.body.classList.contains('modo-docente-ativo') && obterVisaoEntregas() === 'lista' ? montarListaEntregasDocente(d) : `
           ${acaoAluno}
+          ${document.body.classList.contains('modo-docente-ativo') ? `<div class="text-end mb-1"><button type="button" class="btn btn-sm btn-outline-secondary" onclick="alternarVisaoEntregas('lista')"><i class="bi bi-list-ul me-1"></i>Ver em lista</button></div>` : ''}
           <details class="alvos-details">
             <summary class="small">Ver ${alvos.length} ${normalizarAtribuicaoDemanda(d).tipoAtribuicao === 'equipes' ? 'grupo(s)' : 'estudante(s)'} atribuído(s)</summary>
             <div class="alvos-chips">${chips || '<span class="small text-muted">Nenhum destinatário selecionado.</span>'}</div>
             <div class="small text-muted mt-1 docente-only">Clique num nome para marcar/desmarcar a entrega.</div>
-          </details>
+          </details>`}
         </div>`;
     }
 
@@ -3026,6 +3139,11 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
       }
       const atual = obterEntregaAlvo(d, chave);
       const novoEstado = !atual.entregue;
+      const alvoNome = (obterAlvosDemanda(d).find(a => a.chave === chave) || {}).rotulo || chave;
+      const pergunta = novoEstado
+        ? `Marcar a entrega de ${alvoNome} como feita (sem link)?`
+        : `Desmarcar a entrega de ${alvoNome}?${atual.link ? ' O link registrado será apagado.' : ''}`;
+      if (!confirm(pergunta)) return;
       d.entregas[chave] = novoEstado
         ? { entregue: true, link: atual.link || '', dataEntrega: new Date().toISOString(), registradoPor: 'Prof. André Moraes' }
         : { entregue: false, link: '', dataEntrega: '' };
@@ -7361,8 +7479,8 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
                   mudouDemandas = true;
                 }
               }
-              if (rem.horaPrazo && demandasApp[idx].horaPrazo !== rem.horaPrazo) {
-                demandasApp[idx].horaPrazo = rem.horaPrazo;
+              if (rem.horaPrazo && demandasApp[idx].horaPrazo !== normalizarHoraPrazo(rem.horaPrazo)) {
+                demandasApp[idx].horaPrazo = normalizarHoraPrazo(rem.horaPrazo);
                 mudouDemandas = true;
               }
               if (rem.entregas && typeof rem.entregas === 'object' && Object.keys(rem.entregas).length > 0) {
@@ -7395,7 +7513,7 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
                 fixadaMural: Boolean(rem.fixadaMural),
                 linkApoio: rem.id === 'DEM-SNCT-C1' ? 'https://moodle.ifsc.edu.br/course/view.php?id=2663' : (rem.id === 'DEM-SNCT-C2' ? 'https://moodle.ifsc.edu.br/course/view.php?id=2664' : (rem.linkApoio || '')),
                 prazo: normalizarPrazo(rem.prazo) || '',
-                horaPrazo: rem.horaPrazo || '23:59',
+                horaPrazo: normalizarHoraPrazo(rem.horaPrazo),
                 entregas: rem.entregas || {},
                 pontos: rem.pontos || 10.0,
                 concluida: Boolean(rem.concluida),
@@ -8385,6 +8503,9 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
 // REGISTRO DE COMPATIBILIDADE GLOBAL PARA HANDLERS INLINE NO DOM
 // =========================================================================
 const funcoesGlobais = {
+  alternarVisaoEntregas,
+  definirFiltroListaEntregas,
+  copiarListaEntregas,
   irParaEntregaGithub,
   abrirAreaDocenteDireto,
   abrirPainelFrentesGestao,
