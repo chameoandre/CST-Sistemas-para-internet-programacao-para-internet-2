@@ -3689,6 +3689,12 @@
   .aviso-entrega-final__texto strong { font-size: var(--fs-body); }
   .aviso-entrega-final__texto span { color: var(--text-muted); }
   .aviso-entrega-final__botao { white-space: nowrap; }
+  /* Painel de entregas retrátil */
+  .painel-entregas-toggle { font-size: var(--fs-caption); font-weight: 600; color: var(--text-muted); display: inline-flex; align-items: center; gap: 0.25rem; }
+  .painel-entregas-toggle:hover { color: #2563eb; }
+  .painel-entregas-seta { transition: transform 0.2s ease; }
+  .demanda-atribuicao-painel.recolhido .painel-entregas-seta { transform: rotate(180deg); }
+  .demanda-atribuicao-painel.recolhido .painel-entregas-corpo { display: none; }
   /* Lista de entregas (docente) */
   .lista-entregas-docente { margin: 0.5rem 0 0.25rem; font-size: var(--fs-body-sm); }
   .lista-ent-tabela th { font-size: var(--fs-caption); color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
@@ -7554,6 +7560,6 @@ Para consolidar os conteúdos de interface responsiva (Bootstrap 5), manipulaç�
   </footer>
 
   <!-- FRONTEND MODULARIZADO COM ES6 MODULES -->
-  <script type="module" src="js/app.js?v=20261216_lista1"></script>
+  <script type="module" src="js/app.js?v=20261216_lista2"></script>
 </body>
 </html>

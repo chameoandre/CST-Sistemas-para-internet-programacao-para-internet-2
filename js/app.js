@@ -2945,6 +2945,35 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
       return chaveDoAlunoNaDemanda(d, aluno) !== null;
     }
 
+    // ---- Painel de entregas retrátil (estado salvo por demanda neste navegador) ----
+    const STORAGE_KEY_PAINEIS_RECOLHIDOS = 'progweb2_paineis_entregas_recolhidos';
+
+    function lerPaineisRecolhidos() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY_PAINEIS_RECOLHIDOS) || '[]') || []; } catch (e) { return []; }
+    }
+
+    function painelEntregasRecolhido(demandaId) {
+      return lerPaineisRecolhidos().includes(String(demandaId));
+    }
+
+    function alternarPainelEntregas(demandaId, botao) {
+      const id = String(demandaId);
+      const lista = lerPaineisRecolhidos().filter(x => x !== id);
+      const painel = botao ? botao.closest('.demanda-atribuicao-painel') : null;
+      const recolher = painel ? !painel.classList.contains('recolhido') : !painelEntregasRecolhido(id);
+      if (recolher) lista.push(id);
+      try { localStorage.setItem(STORAGE_KEY_PAINEIS_RECOLHIDOS, JSON.stringify(lista)); } catch (e) {}
+      if (painel) {
+        painel.classList.toggle('recolhido', recolher);
+        botao.setAttribute('aria-expanded', recolher ? 'false' : 'true');
+        botao.title = recolher ? 'Mostrar entregas' : 'Ocultar entregas';
+        const rot = botao.querySelector('.painel-entregas-rotulo');
+        if (rot) rot.textContent = recolher ? 'Mostrar' : 'Ocultar';
+      } else {
+        renderizarDemandas();
+      }
+    }
+
     // ---- Visão em lista das entregas (somente docente) ----
     const STORAGE_KEY_VISAO_ENTREGAS = 'progweb2_visao_entregas_docente';
     let filtroListaEntregas = 'todos';
@@ -3100,22 +3129,33 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
         </div>` : '');
 
       return `
-        <div class="demanda-atribuicao-painel">
-          <div class="d-flex justify-content-between align-items-center mb-1">
+        <div class="demanda-atribuicao-painel${painelEntregasRecolhido(d.id) ? ' recolhido' : ''}" data-painel-entregas="${escapeHtml(d.id)}">
+          <div class="d-flex justify-content-between align-items-center mb-1 gap-2">
             <span class="small fw-bold text-heading"><i class="fa-solid fa-inbox text-primary me-1"></i> Entregas: ${entregues} / ${alvos.length}</span>
-            <span class="small text-muted">${pct}%</span>
+            <span class="d-flex align-items-center gap-2">
+              <span class="small text-muted">${pct}%</span>
+              <button type="button" class="btn btn-sm btn-link text-decoration-none p-0 painel-entregas-toggle"
+                onclick="alternarPainelEntregas('${d.id}', this)"
+                aria-expanded="${painelEntregasRecolhido(d.id) ? 'false' : 'true'}"
+                title="${painelEntregasRecolhido(d.id) ? 'Mostrar entregas' : 'Ocultar entregas'}">
+                <span class="painel-entregas-rotulo">${painelEntregasRecolhido(d.id) ? 'Mostrar' : 'Ocultar'}</span>
+                <i class="bi bi-chevron-up painel-entregas-seta"></i>
+              </button>
+            </span>
           </div>
           <div class="progress mb-2" style="height: 6px;" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
             <div class="progress-bar bg-success" style="width: ${pct}%"></div>
           </div>
+          ${acaoAluno && !(document.body.classList.contains('modo-docente-ativo') && obterVisaoEntregas() === 'lista') ? acaoAluno : ''}
+          <div class="painel-entregas-corpo">
           ${document.body.classList.contains('modo-docente-ativo') && obterVisaoEntregas() === 'lista' ? montarListaEntregasDocente(d) : `
-          ${acaoAluno}
           ${document.body.classList.contains('modo-docente-ativo') ? `<div class="text-end mb-1"><button type="button" class="btn btn-sm btn-outline-secondary" onclick="alternarVisaoEntregas('lista')"><i class="bi bi-list-ul me-1"></i>Ver em lista</button></div>` : ''}
           <details class="alvos-details">
             <summary class="small">Ver ${alvos.length} ${normalizarAtribuicaoDemanda(d).tipoAtribuicao === 'equipes' ? 'grupo(s)' : 'estudante(s)'} atribuído(s)</summary>
             <div class="alvos-chips">${chips || '<span class="small text-muted">Nenhum destinatário selecionado.</span>'}</div>
             <div class="small text-muted mt-1 docente-only">Clique num nome para marcar/desmarcar a entrega.</div>
           </details>`}
+          </div>
         </div>`;
     }
 
@@ -8503,6 +8543,7 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
 // REGISTRO DE COMPATIBILIDADE GLOBAL PARA HANDLERS INLINE NO DOM
 // =========================================================================
 const funcoesGlobais = {
+  alternarPainelEntregas,
   alternarVisaoEntregas,
   definirFiltroListaEntregas,
   copiarListaEntregas,
