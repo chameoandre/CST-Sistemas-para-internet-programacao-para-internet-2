@@ -43,3 +43,13 @@ The rules in this file are automatically loaded by the AI assistant whenever wor
 - **Guia do padrão:** Siga `base-de-conhecimento/padrao-visual-roteiros-pdf.md` (capa `\capaRoteiro`, `\cartoesUC`, objetivos, `mapaAula`, `\trilhaRoteiros`, `\passo`, janelas de código com nome do arquivo, `boxTeste`, `checklist`). Referência: `roteiro-5/content.tex`.
 - **Código copiável:** Nenhuma linha dentro de janelas de código pode passar de 103 caracteres. Blocos curtos levam `\manterJunto{n}` antes do `\passo`; não use `\newpage` nem `\vspace` manuais para paginar.
 - **Ícones:** Apenas nomes do Font Awesome 5 (pacote `fontawesome5`).
+
+## 9. Avaliação, Entregas e Privacidade (fechamento 2026/2)
+- **Documento de referência:** `base-de-conhecimento/sistema-avaliativo-e-entregas.md` (composição da nota, demanda `DEM-ENTREGA-GITHUB` com vários links separados por `;`, demandas arquivadas, SNCT validada por equipe, implantação do Apps Script e armadilhas já resolvidas).
+- **Privacidade:** o repositório é público. `atividades-entrega/` fica no `.gitignore`; nunca versione dados de estudantes. A leitura pública do Apps Script não devolve links de entregas; links só via ação autenticada `demandas_docente`.
+- **Não reintroduza bugs resolvidos:** visibilidade de abas é local (só o padrão no código vale para estudantes); hora de prazo passa por `normalizarHoraPrazo()`; entregas são mescladas chave a chave no backend; entrega GitHub não é espelhada na frente SNCT.
+- **Backend:** após alterar `apps-script/Code.gs`, publique **nova versão** da mesma implantação. Se o backend passar a devolver menos dados, faça o push do frontend antes.
+- **Testes do backend:** nunca chame ações com IDs de demanda inventados (`concluirDemanda` cria a demanda se ela não existir).
+
+## 10. Arquivos de instruções na raiz
+- `AGENTS.md` (Codex e outros), `CLAUDE.md` (Claude Code) e `GEMINI.md` (Gemini) são cópias curtas que apontam para este arquivo e para `base-de-conhecimento/README.md`. Mantenha as três com o mesmo conteúdo.
