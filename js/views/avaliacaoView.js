@@ -22,7 +22,7 @@ import {
   STATUS_ENTREGA_LISTA,
   STATUS_ENTREGA_MAP
 } from "../config/avaliacaoData.js?v=20261211_aval6";
-import { MATRIZES_RUBRICA } from "../config/rubricasData.js?v=20261211_aval6";
+import { MATRIZES_RUBRICA } from "../config/rubricasData.js?v=20261217_notas1";
 import {
   obterEstadoDocente,
   obterEstadoAluno,
@@ -53,7 +53,7 @@ import {
   formatarNota,
   campoNota,
   urlSeguraEntrega
-} from "../services/avaliacaoService.js?v=20261211_aval6";
+} from "../services/avaliacaoService.js?v=20261217_notas1";
 import { escapeHtml } from "../utils/formatters.js";
 import { showToast } from "../utils/toast.js";
 
@@ -480,7 +480,7 @@ function montarVisaoEstudante() {
     const linkSeguro = urlSeguraEntrega(ent.link);
     const pct = ent.percentual !== undefined
       ? ent.percentual
-      : (somaPesos > 0 ? Math.round(((Number(ent.peso) || 0) / somaPesos) * 100) : 0);
+      : (somaPesos > 0 ? Math.round(((Number(ent.peso) || 0) / somaPesos) * 1000) / 10 : 0);
     return `
       <tr>
         <td>
@@ -491,7 +491,7 @@ function montarVisaoEstudante() {
           <div class="text-heading fs-small">${escapeHtml(ent.titulo)}</div>
           ${ent.descricao ? `<div class="text-muted fs-label">${escapeHtml(ent.descricao)}</div>` : ''}
         </td>
-        <td class="text-center text-muted fs-small">peso ${ent.peso} <span class="fs-label">(${pct}%)</span></td>
+        <td class="text-center text-muted fs-small">peso ${ent.peso} <span class="fs-label">(${String(pct).replace('.', ',')}%)</span></td>
         <td>${badgeStatusHtml(ent.status)}</td>
         <td>
           <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -524,7 +524,7 @@ function montarVisaoEstudante() {
           <strong class="text-heading">${formatarNota(m.final.mediaFinal)}</strong>
           ${m.final.parcial ? '<div><span class="aval-selo parcial">parcial</span></div>' : ''}
         </td>
-        <td class="fs-small">${m.final.mediaFinal === null ? 'Sem notas lançadas' : (m.final.mediaFinal >= 6 ? 'Aprovação direta (≥ 6,0)' : 'Recuperação paralela (< 6,0)')}</td>
+        <td class="fs-small">${m.final.mediaFinal === null ? 'Sem notas lançadas' : (m.final.parcial ? 'Parcial — faltam notas' : m.final.mediaFinal >= 6 ? 'Aprovação direta (≥ 6,0)' : 'Recuperação paralela (< 6,0)')}</td>
       </tr>`
     : `<tr class="aval-row-total">
         <td colspan="5"><strong>Média Final Consolidada</strong></td>
@@ -989,12 +989,12 @@ function montarSubabaFechamento(estado) {
 
   const linhasPubRot = obterRoteirosAtivos(estado).map(r => {
     const isPub = Boolean(r.publicado);
-    const pct = somaPesos > 0 ? Math.round(((Number(r.peso) || 0) / somaPesos) * 100) : 0;
+    const pct = somaPesos > 0 ? Math.round(((Number(r.peso) || 0) / somaPesos) * 1000) / 10 : 0;
     return `
       <tr>
         <td>
           <strong>${escapeHtml(r.codigo)}</strong> — ${escapeHtml(r.titulo)}
-          <span class="text-muted fs-label ms-1">(peso ${r.peso} · ${pct}%)</span>
+          <span class="text-muted fs-label ms-1">(peso ${r.peso} · ${String(pct).replace('.', ',')}%)</span>
         </td>
         <td><span class="aval-selo ${isPub ? 'pub' : ''}">${isPub ? 'publicada' : 'rascunho'}</span></td>
         <td class="text-end">
@@ -1182,7 +1182,7 @@ function montarSubabaConfig(estado) {
           </thead>
           <tbody>
             ${roteiros.map(r => {
-              const fatia = r.ativo && somaRoteiros > 0 ? Math.round((Number(r.peso) / somaRoteiros) * 100) : 0;
+              const fatia = r.ativo && somaRoteiros > 0 ? Math.round((Number(r.peso) / somaRoteiros) * 1000) / 10 : 0;
               return `
                 <tr data-rot-config="${escapeHtml(r.id)}">
                   <td style="min-width: 145px;">
@@ -1206,7 +1206,7 @@ function montarSubabaConfig(estado) {
                   <td class="text-center" style="width: 90px;">
                     <input type="number" step="0.5" min="0" max="100" class="form-control form-control-sm text-center" name="peso_rot_${escapeHtml(r.id)}" value="${r.peso}" aria-label="Peso ${escapeHtml(r.id)}">
                   </td>
-                  <td class="text-center fw-bold text-primary fs-small" data-fatia-rot="${escapeHtml(r.id)}">${r.ativo ? `${fatia}%` : '—'}</td>
+                  <td class="text-center fw-bold text-primary fs-small" data-fatia-rot="${escapeHtml(r.id)}">${r.ativo ? `${String(fatia).replace('.', ',')}%` : '—'}</td>
                   <td class="text-center">
                     <input type="checkbox" class="form-check-input" name="ativo_rot_${escapeHtml(r.id)}" ${r.ativo ? 'checked' : ''} aria-label="${escapeHtml(r.codigo)} ativo">
                   </td>
@@ -2304,7 +2304,7 @@ function ligarEventosDocente(root, estado) {
         const cel = formPesos.querySelector(`[data-fatia-rot="${r.id}"]`);
         if (cel) {
           const info = ativosMap[r.id];
-          cel.textContent = info.ativo && somaRot > 0 ? `${Math.round((info.peso / somaRot) * 100)}%` : '—';
+          cel.textContent = info.ativo && somaRot > 0 ? `${String(Math.round((info.peso / somaRot) * 1000) / 10).replace('.', ',')}%` : '—';
         }
       });
       const statusEl = formPesos.querySelector('#avalSomaPesosStatus');

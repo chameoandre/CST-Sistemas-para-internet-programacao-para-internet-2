@@ -314,7 +314,7 @@ export function calcularFechamentoEstudante(aluno, state = estadoDocente) {
 
   let situacao = 'sem_nota';
   if (mediaFinal !== null) {
-    situacao = mediaFinal >= 6.0 ? 'aprovado' : 'recuperacao';
+    situacao = parcial ? 'parcial' : mediaFinal >= 6.0 ? 'aprovado' : 'recuperacao';
   }
 
   return {
@@ -349,8 +349,8 @@ export function calcularFechamentoTurma(state = estadoDocente) {
     .map(a => calcularFechamentoEstudante(a, state));
 
   const comMedia = linhas.filter(l => l.mediaFinal !== null);
-  const aprovados = comMedia.filter(l => l.mediaFinal >= 6.0).length;
-  const recuperacao = comMedia.filter(l => l.mediaFinal < 6.0).length;
+  const aprovados = comMedia.filter(l => !l.parcial && l.mediaFinal >= 6.0).length;
+  const recuperacao = comMedia.filter(l => !l.parcial && l.mediaFinal < 6.0).length;
   const parciais = comMedia.filter(l => l.parcial).length;
   const semNota = linhas.length - comMedia.length;
   const comRepo = ativos.filter(a => Boolean(urlSeguraEntrega(a.repoGithub))).length;

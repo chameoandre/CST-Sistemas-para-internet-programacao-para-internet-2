@@ -5798,7 +5798,7 @@
                   </td>
                   <td style="text-align: center;">
                     <span class="badge bg-light text-secondary border">Não</span>
-                    <div class="text-muted" style="font-size: 0.75rem; margin-top: 2px;">Formativa A2</div>
+                    <div class="text-muted" style="font-size: 0.75rem; margin-top: 2px;">Avaliação por atividade</div>
                   </td>
                   <td style="text-align: center;">
                     <span class="badge bg-success fw-bold px-2 py-1 rounded-pill font-code fs-6">14</span>
@@ -5844,7 +5844,7 @@
                   </td>
                   <td style="text-align: center;">
                     <span class="badge bg-light text-secondary border">Não</span>
-                    <div class="text-muted" style="font-size: 0.75rem; margin-top: 2px;">Formativa A2</div>
+                    <div class="text-muted" style="font-size: 0.75rem; margin-top: 2px;">Avaliação por atividade</div>
                   </td>
                   <td style="text-align: center;">
                     <span class="badge bg-light text-muted border font-code fs-6">0</span>
@@ -5917,7 +5917,7 @@
                 <i class="bi bi-github"></i> GitHub + GitHub Pages
               </span>
               <span class="badge bg-success-subtle text-success fw-bold px-2 py-1 rounded">
-                <i class="bi bi-award-fill"></i> Avaliação Formativa A2 (35% da MF)
+                <i class="bi bi-award-fill"></i> 8 atividades com pesos iguais por padrão
               </span>
               <span class="badge bg-info-subtle text-info fw-bold px-2 py-1 rounded">
                 <i class="bi bi-person-video3"></i> Validação Presencial em Laboratório
@@ -5994,22 +5994,22 @@
                     <div class="d-flex align-items-start gap-2">
                       <i class="bi bi-award-fill text-warning fs-6 mt-1"></i>
                       <div>
-                        <strong class="text-heading font-outfit fs-6">3. Avaliação Formativa A2</strong>
-                        <div class="text-muted small">Indicação "Possui Nota: Não"</div>
+                        <strong class="text-heading font-outfit fs-6">3. Composição da média final</strong>
+                        <div class="text-muted small">Roteiros, Atividade 1 SIGAA e SNCT</div>
                       </div>
                     </div>
                   </td>
                   <td>
-                    <div class="small text-heading">A menção <em>"Possui Nota: Não"</em> refere-se ao modelo continuado de avaliação formativa por rubricas em sala de aula.</div>
-                    <div class="text-muted small mt-1">Cada prática pontua na composição da Avaliação A2 (35% da Média Final), consolidada no encerramento do módulo.</div>
+                    <div class="small text-heading">A média reúne R01, R02, R03 (Atividade 1 SIGAA), R04, R05, SNCT, R06-P1 e R06-P2.</div>
+                    <div class="text-muted small mt-1">Cada uma das oito atividades tem peso 1 por padrão (12,5%). A SNCT é conferida separadamente por equipe/frente; notas faltantes mantêm a média parcial.</div>
                   </td>
                   <td>
                     <span class="badge bg-light text-secondary border font-code" style="font-size: 0.76rem;">
-                      35% da Média Final
+                      12,5% por atividade (padrão)
                     </span>
                   </td>
                   <td style="text-align: center;">
-                    <span class="badge bg-warning-subtle text-warning fw-bold">Formativa A2</span>
+                    <span class="badge bg-warning-subtle text-warning fw-bold">Avaliação por atividade</span>
                     <div class="text-muted" style="font-size: 0.75rem; margin-top: 2px;">Diário Acadêmico</div>
                   </td>
                 </tr>
@@ -6483,10 +6483,10 @@ Para consolidar os conteúdos de interface responsiva (Bootstrap 5), manipulaç�
               <div class="col-md-2">
                 <label class="form-label fs-caption fw-bold">Instrumento:</label>
                 <select class="form-select form-select-sm" id="docenteInstrumento">
-                  <option value="A2" selected>A2 — Curso SNCT (20%)</option>
-                  <option value="A3">A3 — Vitrine Flask (35%)</option>
-                  <option value="A4">A4 — Roteiros (25%)</option>
-                  <option value="A1">A1 — Avaliação Teórica (20%)</option>
+                  <option value="A2" selected>A2 — Rubrica SNCT</option>
+                  <option value="A3">A3 — Rubrica Vitrine Flask</option>
+                  <option value="A4">A4 — Rubrica Roteiros</option>
+                  <option value="A1" disabled>A1 — Registro histórico (fora da média)</option>
                 </select>
               </div>
               <div class="col-md-2">
@@ -7144,10 +7144,10 @@ Para consolidar os conteúdos de interface responsiva (Bootstrap 5), manipulaç�
             <div class="col-md-4">
               <label class="form-label small fw-bold">Instrumento Avaliativo:</label>
               <select class="form-select form-select-sm" id="inputDemandaInstrumento" required>
-                <option value="A1">A1 — Avaliação Teórica (20%)</option>
-                <option value="A2">A2 — Curso Ministrado na SNCT (20%)</option>
-                <option value="A3">A3 — Vitrine Fetch + Flask (35%)</option>
-                <option value="A4" selected>A4 — Demais Entregas Agrupadas (25%)</option>
+                <option value="A1" disabled>A1 — Registro histórico (fora da média)</option>
+                <option value="A2">A2 — Rubrica SNCT</option>
+                <option value="A3">A3 — Rubrica Vitrine Flask</option>
+                <option value="A4" selected>A4 — Rubrica Roteiros</option>
               </select>
             </div>
             <div class="col-md-4">
@@ -7560,6 +7560,6 @@ Para consolidar os conteúdos de interface responsiva (Bootstrap 5), manipulaç�
   </footer>
 
   <!-- FRONTEND MODULARIZADO COM ES6 MODULES -->
-  <script type="module" src="js/app.js?v=20261216_lista2"></script>
+  <script type="module" src="js/app.js?v=20261217_notas1"></script>
 </body>
 </html>

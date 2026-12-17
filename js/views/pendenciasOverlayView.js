@@ -13,7 +13,7 @@ import {
   montarPendenciasEstudante,
   registrarVistoPendencia,
   urlSeguraEntrega
-} from "../services/avaliacaoService.js?v=20261211_aval6";
+} from "../services/avaliacaoService.js?v=20261217_notas1";
 import { escapeHtml } from "../utils/formatters.js";
 import { showToast } from "../utils/toast.js";
 

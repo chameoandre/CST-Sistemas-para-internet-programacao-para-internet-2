@@ -9,7 +9,7 @@ export const MATRIZES_RUBRICA = {
       // 1. INSTRUMENTO A2: MINICURSO & OFICINAS DA SNCT (Curricularização da Extensão Universitária)
       A2_SNCT: {
         id: "A2_SNCT",
-        rotulo: "Rubrica de Extensão & Minicurso SNCT (Instrumento A2 • 20%)",
+        rotulo: "Rubrica de Extensão & Minicurso SNCT (Instrumento A2)",
         badgeClasse: "bg-primary-subtle text-primary border",
         icone: "bi-mortarboard-fill",
         dimensoes: [
@@ -60,10 +60,10 @@ export const MATRIZES_RUBRICA = {
         ]
       },
 
-      // 2. INSTRUMENTO A4: ROTEIROS PRÁTICOS SEMANAIS DE LABORATÓRIO (25%)
+      // 2. INSTRUMENTO A4: ROTEIROS PRÁTICOS SEMANAIS DE LABORATÓRIO
       A4_ROTEIROS: {
         id: "A4_ROTEIROS",
-        rotulo: "Rubrica Técnica de Roteiros Práticos (Instrumento A4 • 25%)",
+        rotulo: "Rubrica Técnica de Roteiros Práticos (Instrumento A4)",
         badgeClasse: "bg-secondary-subtle text-dark border",
         icone: "bi-code-square",
         dimensoes: [
@@ -114,10 +114,10 @@ export const MATRIZES_RUBRICA = {
         ]
       },
 
-      // 3. INSTRUMENTO A3: PROJETO PRÁTICO INTEGRADOR VITRINE FLASK & SQLITE (35%)
+      // 3. INSTRUMENTO A3: PROJETO PRÁTICO INTEGRADOR VITRINE FLASK & SQLITE
       A3_PROJETO: {
         id: "A3_PROJETO",
-        rotulo: "Rubrica do Projeto Full-Stack Vitrine Flask (Instrumento A3 • 35%)",
+        rotulo: "Rubrica do Projeto Full-Stack Vitrine Flask (Instrumento A3)",
         badgeClasse: "bg-success-subtle text-success border",
         icone: "bi-layers-fill",
         dimensoes: [

@@ -4,7 +4,7 @@
  */
 
 import * as Constants from "./config/constants.js?v=20261211_aval6";
-import * as Rubricas from "./config/rubricasData.js?v=20261211_aval6";
+import * as Rubricas from "./config/rubricasData.js?v=20261217_notas1";
 import * as Formatters from "./utils/formatters.js";
 import * as Toast from "./utils/toast.js";
 import * as StorageService from "./services/storageService.js?v=20261211_aval6";
@@ -12,7 +12,7 @@ import * as ApiService from "./services/apiService.js?v=20261211_aval6";
 import * as AuthService from "./services/authService.js?v=20261211_aval6";
 import * as NavigationView from "./views/navigationView.js";
 import * as SnctView from "./views/snctView.js";
-import * as RubricasView from "./views/rubricasView.js?v=20261211_aval6";
+import * as RubricasView from "./views/rubricasView.js?v=20261217_notas1";
 import * as DemandasView from "./views/demandasView.js";
 import { inicializarCronograma, receberAtualizacaoCronograma, atualizarControlesCronograma }
   from "./views/cronogramaView.js?v=20261130_sigaa";
@@ -22,14 +22,14 @@ import {
   atualizarAbaAvaliacao,
   trocarSubAbaAvaliacao,
   renderizarAbaAvaliacao
-} from "./views/avaliacaoView.js?v=20261211_aval6";
-import { gerarTSVSigaa, obterEstadoDocente } from "./services/avaliacaoService.js?v=20261211_aval6";
+} from "./views/avaliacaoView.js?v=20261217_notas1";
+import { gerarTSVSigaa, obterEstadoDocente, calcularFechamentoTurma, formatarNota } from "./services/avaliacaoService.js?v=20261217_notas1";
 import {
   inicializarOverlayPendencias,
   avaliarPendenciasEstudante,
   abrirOverlayPendencias,
   resetarControleAutoOverlay
-} from "./views/pendenciasOverlayView.js?v=20261211_aval6";
+} from "./views/pendenciasOverlayView.js?v=20261217_notas1";
 
 
 // Exportação no namespace window.ProgWeb2
@@ -341,7 +341,7 @@ window.ProgWeb2 = {
         id: "DEM-SNCT-01",
         titulo: "Etapa 1 SNCT (Concluída): Candidatura nas Frentes & Divisão de Papéis",
         instrumento: "A2",
-        instrumentoNome: "A2 (Curso na SNCT • 20%)",
+        instrumentoNome: "A2 (Curso na SNCT)",
         destinatario: "Todos",
         tipoAtribuicao: "turma",
         equipesAlvo: [],
@@ -361,7 +361,7 @@ window.ProgWeb2 = {
         id: "DEM-SNCT-C1",
         titulo: "Etapa 2 (Curso 1 — Meu Primeiro Site no Ar): 1ª Versão na Sala do Moodle (id=2663)",
         instrumento: "A2",
-        instrumentoNome: "A2 (Curso 1 SNCT • 20%)",
+        instrumentoNome: "A2 (Curso 1 SNCT)",
         destinatario: "Equipes do Curso 1 SNCT (Meu Primeiro Site no Ar)",
         tipoAtribuicao: "turma",
         cursoSnctAlvo: 1,
@@ -386,7 +386,7 @@ window.ProgWeb2 = {
         id: "DEM-SNCT-C2",
         titulo: "Etapa 2 (Curso 2 — Painel Verde Garopaba): 1ª Versão na Sala do Moodle (id=2664)",
         instrumento: "A2",
-        instrumentoNome: "A2 (Curso 2 SNCT • 20%)",
+        instrumentoNome: "A2 (Curso 2 SNCT)",
         destinatario: "Equipes do Curso 2 SNCT (Painel Verde: Coleta & Ecopontos)",
         tipoAtribuicao: "turma",
         cursoSnctAlvo: 2,
@@ -411,7 +411,7 @@ window.ProgWeb2 = {
         id: "DEM-SNCT-E3",
         titulo: "Etapa 3 SNCT: Material Completo & Revisão Cruzada em Par",
         instrumento: "A2",
-        instrumentoNome: "A2 (Curso na SNCT • 20%)",
+        instrumentoNome: "A2 (Curso na SNCT)",
         destinatario: "Todas as Frentes SNCT",
         tipoAtribuicao: "turma",
         equipesAlvo: [],
@@ -433,7 +433,7 @@ window.ProgWeb2 = {
         id: "DEM-SNCT-E4",
         titulo: "Etapa 4 SNCT: Teste da Aula & Ensaio Geral no Laboratório (Semana 3)",
         instrumento: "A2",
-        instrumentoNome: "A2 (Curso na SNCT • 20%)",
+        instrumentoNome: "A2 (Curso na SNCT)",
         destinatario: "Todas as Frentes SNCT",
         tipoAtribuicao: "turma",
         equipesAlvo: [],
@@ -453,7 +453,7 @@ window.ProgWeb2 = {
         id: "DEM-SNCT-E5",
         titulo: "Etapa 5 SNCT: Ministração dos Dois Cursos na SNCT (Dia 26/11)",
         instrumento: "A2",
-        instrumentoNome: "A2 (Curso na SNCT • 20%)",
+        instrumentoNome: "A2 (Curso na SNCT)",
         destinatario: "Todas as Frentes SNCT",
         tipoAtribuicao: "turma",
         equipesAlvo: [],
@@ -474,7 +474,7 @@ window.ProgWeb2 = {
         id: "DEM-01",
         titulo: "Avaliação Teórica: Fundamentos Web, ES6 Modules, Fetch API & REST",
         instrumento: "A1",
-        instrumentoNome: "A1 (Avaliação Teórica • 20%)",
+        instrumentoNome: "A1 (registro histórico; fora da média)",
         destinatario: "Todos",
         prazo: "2026-11-10",
         pontos: 10.0,
@@ -491,7 +491,7 @@ window.ProgWeb2 = {
         id: "DEM-02",
         titulo: "Curso Ministrado na SNCT: Minicurso/Oficina Prática de Extensão Universitária",
         instrumento: "A2",
-        instrumentoNome: "A2 (Curso na SNCT • 20%)",
+        instrumentoNome: "A2 (Curso na SNCT)",
         destinatario: "Todos",
         prazo: "2026-12-04",
         pontos: 10.0,
@@ -508,7 +508,7 @@ window.ProgWeb2 = {
         id: "DEM-03",
         titulo: "Implementação de Site com Fetch API e Backend Flask (Vitrine Comunitária)",
         instrumento: "A3",
-        instrumentoNome: "A3 (Vitrine Comunitária Flask • 35%)",
+        instrumentoNome: "A3 (Vitrine Comunitária Flask)",
         destinatario: "Todos",
         prazo: "2026-12-08",
         pontos: 10.0,
@@ -525,7 +525,7 @@ window.ProgWeb2 = {
         id: "DEM-04",
         titulo: "Demais Entregas & Roteiros Práticos de Laboratório (Agrupadas)",
         instrumento: "A4",
-        instrumentoNome: "A4 (Demais Entregas • 25%)",
+        instrumentoNome: "A4 (Demais Entregas)",
         destinatario: "Todos",
         prazo: "2026-12-15",
         pontos: 10.0,
@@ -542,7 +542,7 @@ window.ProgWeb2 = {
         id: "DEM-08",
         titulo: "Link da Pesquisa de Satisfação nos Slides (Moodle)",
         instrumento: "A2",
-        instrumentoNome: "A2 (Curso 1 SNCT • 20%)",
+        instrumentoNome: "A2 (Curso 1 SNCT)",
         destinatario: "Curso 1 · Slides-Guia de Projeção (8 Telas)",
         tipoAtribuicao: "individual",
         equipesAlvo: [],
@@ -567,7 +567,7 @@ window.ProgWeb2 = {
         id: "DEM-09",
         titulo: "Link da Pesquisa de Satisfação nos Slides (Google Forms)",
         instrumento: "A2",
-        instrumentoNome: "A2 (Curso 1 SNCT • 20%)",
+        instrumentoNome: "A2 (Curso 1 SNCT)",
         destinatario: "Curso 1 · Slides-Guia de Projeção (8 Telas)",
         tipoAtribuicao: "individual",
         equipesAlvo: [],
@@ -592,7 +592,7 @@ window.ProgWeb2 = {
         id: "DEM-10",
         titulo: "Starter Kit & Repositório Base no GitHub (Painel Verde)",
         instrumento: "A2",
-        instrumentoNome: "A2 (Curso 2 SNCT • 20%)",
+        instrumentoNome: "A2 (Curso 2 SNCT)",
         destinatario: "Equipes do Curso 2 SNCT (Painel Verde)",
         tipoAtribuicao: "turma",
         equipesAlvo: [],
@@ -617,7 +617,7 @@ window.ProgWeb2 = {
         id: "DEM-11",
         titulo: "Deploy do Starter Kit do Curso 2 no GitHub Pages",
         instrumento: "A2",
-        instrumentoNome: "A2 (Curso 2 SNCT • 20%)",
+        instrumentoNome: "A2 (Curso 2 SNCT)",
         destinatario: "Equipes do Curso 2 SNCT (Painel Verde)",
         tipoAtribuicao: "turma",
         equipesAlvo: [],
@@ -647,7 +647,7 @@ window.ProgWeb2 = {
       // 1. INSTRUMENTO A2: MINICURSO & OFICINAS DA SNCT (Curricularização da Extensão Universitária)
       A2_SNCT: {
         id: "A2_SNCT",
-        rotulo: "Rubrica de Extensão & Minicurso SNCT (Instrumento A2 • 20%)",
+        rotulo: "Rubrica de Extensão & Minicurso SNCT (Instrumento A2)",
         badgeClasse: "bg-primary-subtle text-primary border",
         icone: "bi-mortarboard-fill",
         dimensoes: [
@@ -698,10 +698,10 @@ window.ProgWeb2 = {
         ]
       },
 
-      // 2. INSTRUMENTO A4: ROTEIROS PRÁTICOS SEMANAIS DE LABORATÓRIO (25%)
+      // 2. INSTRUMENTO A4: ROTEIROS PRÁTICOS SEMANAIS DE LABORATÓRIO
       A4_ROTEIROS: {
         id: "A4_ROTEIROS",
-        rotulo: "Rubrica Técnica de Roteiros Práticos (Instrumento A4 • 25%)",
+        rotulo: "Rubrica Técnica de Roteiros Práticos (Instrumento A4)",
         badgeClasse: "bg-secondary-subtle text-dark border",
         icone: "bi-code-square",
         dimensoes: [
@@ -752,10 +752,10 @@ window.ProgWeb2 = {
         ]
       },
 
-      // 3. INSTRUMENTO A3: PROJETO PRÁTICO INTEGRADOR VITRINE FLASK & SQLITE (35%)
+      // 3. INSTRUMENTO A3: PROJETO PRÁTICO INTEGRADOR VITRINE FLASK & SQLITE
       A3_PROJETO: {
         id: "A3_PROJETO",
-        rotulo: "Rubrica do Projeto Full-Stack Vitrine Flask (Instrumento A3 • 35%)",
+        rotulo: "Rubrica do Projeto Full-Stack Vitrine Flask (Instrumento A3)",
         badgeClasse: "bg-success-subtle text-success border",
         icone: "bi-layers-fill",
         dimensoes: [
@@ -2512,10 +2512,10 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
       const checkEl = document.getElementById('checkDemandaNotificarEmail');
       const deveNotificar = forcarNotificar !== null ? Boolean(forcarNotificar) : (checkEl ? checkEl.checked : true);
 
-      const instrumentoNome = instrumento === 'A1' ? 'A1 (Avaliação Teórica • 20%)' :
-        (instrumento === 'A2' ? 'A2 (Curso SNCT • 20%)' :
-        (instrumento === 'A3' ? 'A3 (Vitrine Flask • 35%)' :
-        'A4 (Demais Entregas • 25%)'));
+      const instrumentoNome = instrumento === 'A1' ? 'A1 (registro histórico; fora da média)' :
+        (instrumento === 'A2' ? 'A2 (Curso SNCT)' :
+        (instrumento === 'A3' ? 'A3 (Vitrine Flask)' :
+        'A4 (Demais Entregas)'));
 
       if (idOriginal) {
         const idx = demandasApp.findIndex(d => d.id === idOriginal);
@@ -4078,119 +4078,32 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
     // =========================================================================
     // SUBABA 3: FECHAMENTO DE NOTAS & EXPORTAÇÃO SIGAA
     // =========================================================================
-    function calcularNotaInstrumento(inst, equipeNome) {
-      if (!equipeNome || equipeNome === 'Sem equipe definida') return null;
-      const demanda = demandasApp.find(d => d.instrumento === inst);
-      if (!demanda) return null;
-      const aval = avaliacoesApp.find(a => a.demandaId === demanda.id && a.equipe === equipeNome);
-      return aval && typeof aval.nota === 'number' ? aval.nota : null;
-    }
-
+    // Compatibilidade com chamadas antigas: usa somente o motor oficial e notas lançadas.
     function renderizarTabelaFechamento() {
       const container = document.getElementById('tabelaFechamentoContainer');
       if (!container) return;
-
-      if (alunosApp.length === 0) {
-        container.innerHTML = '<div class="p-4 text-center text-muted">Cadastre os estudantes na sub-aba "Estudantes & E-mails" para visualizar o fechamento.</div>';
-        return;
-      }
-
-      let somaMedias = 0;
-      let qtdComNota = 0;
-      let aprovados = 0;
-      let recuperacao = 0;
-
-      const linhas = alunosApp.map(al => {
-        // Notas calculadas a partir das rubricas lançadas para a equipe ou estimativas
-        const notaA1Calc = calcularNotaInstrumento('A1', al.equipe);
-        const notaA2Calc = calcularNotaInstrumento('A2', al.equipe);
-        const notaA3Calc = calcularNotaInstrumento('A3', al.equipe);
-        const notaA4Calc = calcularNotaInstrumento('A4', al.equipe);
-
-        const a1 = notaA1Calc !== null ? notaA1Calc : 7.5; // Estimativa padrão teórica
-        const a2 = notaA2Calc !== null ? notaA2Calc : 8.0; // Curso SNCT
-        const a3 = notaA3Calc !== null ? notaA3Calc : 8.5; // Vitrine Flask
-        const a4 = notaA4Calc !== null ? notaA4Calc : 8.0; // Demais Entregas agrupadas
-
-        const mf = (a1 * 0.20) + (a2 * 0.20) + (a3 * 0.35) + (a4 * 0.25);
-        const mfArredondada = Math.round((mf + 1e-9) * 10) / 10;
-
-        somaMedias += mfArredondada;
-        qtdComNota++;
-
-        const isAprovado = mfArredondada >= 6.0;
-        if (isAprovado) aprovados++; else recuperacao++;
-
-        const isSemEquipe = !al.equipe || al.equipe === 'Sem equipe definida';
-
-        return `
-          <tr>
-            <td>
-              <strong class="font-outfit text-heading">${escapeHtml(al.nome)}</strong>
-              ${al.matricula ? `<div class="small text-muted font-code" style="font-size:0.75rem;">Matrícula: ${escapeHtml(al.matricula)}</div>` : ''}
-              <div class="small ${isSemEquipe ? 'text-warning fw-semibold' : 'text-muted'}">
-                ${isSemEquipe ? '<i class="fa-solid fa-triangle-exclamation me-1"></i>Sem equipe definida' : escapeHtml(al.equipe)}
-              </div>
-            </td>
-            <td>
-              <span class="font-code small text-muted">${escapeHtml(al.email)}</span>
-            </td>
-            <td style="text-align: center;">
-              <strong>${a1.toFixed(1)}</strong>
-              ${notaA1Calc !== null ? '<span class="badge bg-light text-primary border d-block mt-1" style="font-size:0.7rem;">rubrica</span>' : '<span class="badge bg-light text-muted border d-block mt-1" style="font-size:0.7rem;">estimada</span>'}
-            </td>
-            <td style="text-align: center;">
-              <strong>${a2.toFixed(1)}</strong>
-              ${notaA2Calc !== null ? '<span class="badge bg-light text-primary border d-block mt-1" style="font-size:0.7rem;">rubrica</span>' : '<span class="badge bg-light text-muted border d-block mt-1" style="font-size:0.7rem;">estimada</span>'}
-            </td>
-            <td style="text-align: center;">
-              <strong>${a3.toFixed(1)}</strong>
-              ${notaA3Calc !== null ? '<span class="badge bg-light text-primary border d-block mt-1" style="font-size:0.7rem;">rubrica</span>' : '<span class="badge bg-light text-muted border d-block mt-1" style="font-size:0.7rem;">estimada</span>'}
-            </td>
-            <td style="text-align: center;">
-              <strong>${a4.toFixed(1)}</strong>
-              ${notaA4Calc !== null ? '<span class="badge bg-light text-primary border d-block mt-1" style="font-size:0.7rem;">rubrica</span>' : '<span class="badge bg-light text-muted border d-block mt-1" style="font-size:0.7rem;">estimada</span>'}
-            </td>
-            <td style="text-align: center;">
-              <span class="fs-6 fw-bold font-outfit text-heading">${mfArredondada.toFixed(1).replace('.', ',')}</span>
-            </td>
-            <td style="text-align: center;">
-              <span class="badge ${isAprovado ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'}">
-                ${isAprovado ? 'Aprovado' : 'Recuperação'}
-              </span>
-            </td>
-          </tr>
-        `;
-      }).join('');
-
-      const mediaGeralTurma = qtdComNota ? (somaMedias / qtdComNota).toFixed(2).replace('.', ',') : "—";
-
+      const fechamento = calcularFechamentoTurma(obterEstadoDocente());
+      const roteiros = fechamento.roteirosCalc;
+      const linhas = fechamento.linhas.map(aluno => `
+        <tr>
+          <td>${escapeHtml(aluno.nome)}</td>
+          <td class="font-code fs-small">${escapeHtml(aluno.matricula)}</td>
+          ${roteiros.map(r => `<td class="text-center">${formatarNota(aluno.porRoteiro[r.id].nota)}</td>`).join('')}
+          <td class="text-center">${formatarNota(aluno.mediaFinal)}</td>
+          <td>${aluno.mediaFinal === null ? 'Sem nota' : aluno.parcial ? 'Parcial — faltam notas' : aluno.mediaFinal >= 6 ? 'Aprovado' : 'Recuperação'}</td>
+        </tr>
+      `).join('');
       container.innerHTML = `
-        <div class="d-flex align-items-center gap-3 flex-wrap mb-3 p-2 rounded" style="background: var(--bg-card-hover); border: 1px solid var(--border-color); font-size: 0.85rem;">
-          <div><span class="text-muted">Total de Alunos:</span> <strong>${alunosApp.length}</strong></div>
-          <div><span class="text-muted">Média Geral da Turma:</span> <strong class="text-primary">${mediaGeralTurma}</strong></div>
-          <div><span class="text-muted">Aprovados Diretos (MF &ge; 6,0):</span> <strong class="text-success">${aprovados}</strong></div>
-          <div><span class="text-muted">Em Recuperação Paralela:</span> <strong class="text-danger">${recuperacao}</strong></div>
-        </div>
-
-        <table class="table table-hover align-middle mb-0" id="tabelaFechamentoSigaaDados" style="font-size: 0.84rem;">
-          <thead style="background: var(--bg-card-hover);">
-            <tr>
-              <th style="width: 22%;">Estudante &amp; Equipe</th>
-              <th style="width: 18%;">E-mail para Notificação</th>
-              <th style="width: 12%; text-align: center;" title="Avaliação Teórica (20%)">Nota A1 (20% • Teórica)</th>
-              <th style="width: 12%; text-align: center;" title="Curso Ministrado na SNCT (20%)">Nota A2 (20% • Curso SNCT)</th>
-              <th style="width: 12%; text-align: center;" title="Vitrine Comunitária Flask (35%)">Nota A3 (35% • Vitrine Flask)</th>
-              <th style="width: 12%; text-align: center;" title="Demais Entregas Agrupadas (25%)">Nota A4 (25% • Entregas)</th>
-              <th style="width: 6%; text-align: center;">Média Final</th>
-              <th style="width: 6%; text-align: center;">Situação</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${linhas}
-          </tbody>
-        </table>
-      `;
+        <p class="text-muted">Média ponderada das atividades ativas. Notas ausentes permanecem em aberto; médias parciais aguardam fechamento.</p>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle" id="tabelaFechamentoSigaaDados">
+            <thead><tr><th>Estudante</th><th>Matrícula</th>
+              ${roteiros.map(r => `<th class="text-center">${escapeHtml(r.curto)}</th>`).join('')}
+              <th>Média</th><th>Situação</th>
+            </tr></thead>
+            <tbody>${linhas}</tbody>
+          </table>
+        </div>`;
     }
 
     function exportarTabelaFechamentoSIGAA() {
@@ -4857,7 +4770,7 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
                     <i class="bi bi-mortarboard-fill me-1"></i> CURSO ${cursoId} — ${cursoId === 1 ? 'MEU 1º SITE NO AR' : 'PAINEL VERDE GAROPABA'}
                   </span>
                   <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 fs-caption">
-                    <i class="bi bi-patch-check-fill me-1"></i> Alocação Homologada (A2 · 20%)
+                    <i class="bi bi-patch-check-fill me-1"></i> Alocação Homologada (A2)
                   </span>
                 </div>
                 <h3 class="font-outfit fs-5 fw-bold text-heading mb-0">
@@ -4970,7 +4883,7 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
               <div>
                 <div class="fw-bold text-heading fs-6"><i class="bi bi-exclamation-triangle-fill text-warning me-2"></i>Atenção, ${escapeHtml(nomeEstudante)}: você ainda não escolheu sua frente na SNCT 2026!</div>
-                <p class="fs-caption text-muted mb-0">Cada estudante deve integrar um trio em uma das 4 frentes do <strong>Curso 1</strong> ou <strong>Curso 2</strong> para a ministração da oficina presencial em <strong>26/11</strong> (Instrumento A2 — 20%).</p>
+                <p class="fs-caption text-muted mb-0">Cada estudante deve integrar um trio em uma das 4 frentes do <strong>Curso 1</strong> ou <strong>Curso 2</strong> para a ministração da oficina presencial em <strong>26/11</strong> (rubrica de extensão SNCT).</p>
               </div>
               <button type="button" onclick="showTab('tab-extensao')" class="btn btn-sm btn-warning fw-bold text-dark">
                 <i class="bi bi-hand-index-thumb me-1"></i> Escolher Minha Frente Agora
@@ -6157,9 +6070,9 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
       }
 
       const codigo = 'DEM-' + (demandasApp.length + 1).toString().padStart(2, '0');
-      const instrumentoNome = instrumento === 'A1' ? 'A1 (Avaliação Teórica • 20%)' :
-        (instrumento === 'A2' ? 'A2 (Curso SNCT • 20%)' :
-        (instrumento === 'A3' ? 'A3 (Vitrine Flask • 35%)' : 'A4 (Demais Entregas • 25%)'));
+      const instrumentoNome = instrumento === 'A1' ? 'A1 (registro histórico; fora da média)' :
+        (instrumento === 'A2' ? 'A2 (Curso SNCT)' :
+        (instrumento === 'A3' ? 'A3 (Vitrine Flask)' : 'A4 (Demais Entregas)'));
 
       const novaDemanda = {
         id: codigo,
@@ -7544,7 +7457,7 @@ Prof. André Moraes — IFSC Câmpus Garopaba`;
                 id: rem.id,
                 titulo: rem.titulo || rem.id,
                 instrumento: rem.instrumento || 'A2',
-                instrumentoNome: rem.instrumento === 'A3' ? 'A3 (Vitrine Flask • 35%)' : 'A2 (Curso SNCT • 20%)',
+                instrumentoNome: rem.instrumento === 'A3' ? 'A3 (Vitrine Flask)' : 'A2 (Curso SNCT)',
                 destinatario: rem.destinatario || 'Todos',
                 tipoAtribuicao: rem.tipoAtribuicao || 'turma',
                 equipesAlvo: rem.equipesAlvo || [],

@@ -2204,7 +2204,7 @@ function montarMinhasAvaliacoes_(ss, usuario, matriculaHint) {
       origem: r.origem || 'repositorio',
       prazo: r.prazo || '',
       peso: peso,
-      percentual: somaPesosTotal > 0 ? Math.round((peso / somaPesosTotal) * 100) : 0,
+      percentual: somaPesosTotal > 0 ? Math.round((peso / somaPesosTotal) * 1000) / 10 : 0,
       publicado: Boolean(r.publicado),
       status: ent ? ent.status : '',
       link: ent ? ent.link : '',
@@ -2220,7 +2220,7 @@ function montarMinhasAvaliacoes_(ss, usuario, matriculaHint) {
     finalObj = {
       mediaFinal: mf,
       parcial: mf !== null && faltando.length > 0,
-      situacao: mf === null ? 'sem_nota' : (mf >= 6 ? 'aprovado' : 'recuperacao'),
+      situacao: mf === null ? 'sem_nota' : (faltando.length > 0 ? 'parcial' : (mf >= 6 ? 'aprovado' : 'recuperacao')),
       avaliados: avaliados,
       totalRoteiros: totalCalc,
       faltando: faltando

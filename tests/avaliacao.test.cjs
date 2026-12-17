@@ -219,6 +219,22 @@ function criarBackendFake() {
   const fech1 = svc.calcularFechamentoTurma(estado);
   assert.equal(fech1.linhas.find(l => l.id === '2'), undefined, 'inativo não entra no fechamento');
   assert.equal(fech1.linhas.find(l => l.id === '1').mediaFinal, 8.0);
+  assert.equal(fech1.linhas.find(l => l.id === '1').situacao, 'parcial');
+  assert.equal(fech1.aprovados, 0, 'média parcial não conta como aprovação');
+  assert.equal(fech1.recuperacao, 0, 'média parcial não conta como recuperação');
+  const completo = svc.criarEstadoInicial(ESTUDANTES_PADRAO);
+  completo.roteiros.forEach((r, i) => {
+    completo.entregas[`${r.id}|1`] = { nota: i === 0 ? 0 : 8, status: i === 0 ? 'nao_entregue' : 'entregue' };
+  });
+  const finalCompleto = svc.calcularFechamentoTurma(completo);
+  assert.equal(finalCompleto.linhas.find(l => l.id === '1').mediaFinal, 7.0, 'zero lançado entra no denominador das oito atividades');
+  assert.equal(finalCompleto.linhas.find(l => l.id === '1').parcial, false);
+  assert.equal(finalCompleto.aprovados, 1);
+  completo.roteiros.forEach(r => { completo.entregas[`${r.id}|1`].nota = 0; });
+  const finalZero = svc.calcularFechamentoTurma(completo);
+  assert.equal(finalZero.linhas.find(l => l.id === '1').mediaFinal, 0);
+  assert.equal(finalZero.recuperacao, 1);
+
 
   const tsv = svc.gerarTSVSigaa(estado);
   assert.equal(tsv.trim().split('\n').length, 20);
@@ -284,6 +300,7 @@ function criarBackendFake() {
   });
   assert.equal(minhasOnline.conectadoNuvem, true);
   assert.equal(minhasOnline.vinculado, true, 'estudante com Hotmail no SIGAA deve vincular via Google verificado');
+  assert(minhasOnline.entregas.every(e => e.percentual === 12.5), 'backend mantém 12,5% por atividade');
 
   const aposEnvioTodos = await svc.enviarLinkEntregaEstudante({
     modo: 'todos',
@@ -338,6 +355,7 @@ function criarBackendFake() {
   ['entregas', 'fechamento', 'config', 'alunos', 'matriz'].forEach(aba => {
     view.trocarSubAbaAvaliacao(aba);
     assert(rootEl.innerHTML.length > 200);
+    if (aba === 'config' || aba === 'fechamento') assert(rootEl.innerHTML.includes('12,5%'), 'percentual exibido sem arredondar para 13%');
   });
 
   // 7. Fluxo completo de Avisos Direcionados + Sobreposição <dialog> + Visto/Resolvido online

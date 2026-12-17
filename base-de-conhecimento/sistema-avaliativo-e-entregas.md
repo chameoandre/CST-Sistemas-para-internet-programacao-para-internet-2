@@ -12,6 +12,16 @@
   (cada uma vale 1/8 = 12,5%). Não há prova teórica.
 - `publicado` em cada atividade controla **apenas** se a nota aparece para o estudante; não
   bloqueia entregas.
+- Fechamento: a média usa somente notas lançadas enquanto houver pendências e fica marcada
+  como **Parcial**; esses estudantes não entram nos totais de aprovados/recuperação.
+  Nota ausente não vira zero automaticamente; zero lançado explicitamente entra no cálculo.
+  Antes de transferir ao SIGAA, confira que as oito atividades possuem nota e que os pesos
+  continuam iguais a 1. A exportação identifica médias parciais na coluna Situação.
+- A1–A4 são identificadores históricos/de rubrica, sem percentuais próprios na média atual;
+  A1 não deve ser selecionada para novas demandas. O fechamento antigo usa o mesmo motor
+  das oito atividades e não gera notas estimadas. Os percentuais exibem uma casa decimal
+  quando necessário (12,5% no padrão), inclusive na resposta autenticada do backend.
+
 - **SNCT é avaliada à parte** da entrega dos repositórios: o docente valida por equipe/frente
   (todos os integrantes de uma frente com repositório público e correto recebem "Entregue" na
   coluna SNCT da aba 6). Nunca misture o repositório da SNCT com o repositório dos roteiros.
